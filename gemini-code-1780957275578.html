@@ -1,0 +1,2016 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Asphalt &amp; Iron</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; overflow: hidden; font-family: 'Segoe UI', sans-serif; background: #000; }
+    #ui { position: absolute; top:0; left:0; width:100%; height:100%; pointer-events:none; color: white; text-shadow: 1px 1px 3px black; }
+    #crosshair { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); width: 60px; height: 60px; pointer-events:none; }
+    #crosshair canvas { width: 60px; height: 60px; }
+    #minimap { position: absolute; bottom: 20px; left: 20px; width: 180px; height: 180px; border: 2px solid rgba(255,255,255,0.6); background: rgba(0,0,0,0.85); border-radius: 10px; overflow: hidden; }
+    #weapon-label { position: absolute; top: 28px; left: 50%; transform: translateX(-50%); font-size: 22px; font-weight: bold; }
+    #ammo { position: absolute; bottom: 28px; right: 40px; font-size: 26px; font-weight: bold; }
+    #bars { position: absolute; left: 28px; top: 28px; display: flex; flex-direction: column; gap: 6px; }
+    .bar-wrap { width: 220px; height: 20px; background: rgba(0,0,0,0.7); border-radius: 4px; overflow: hidden; border: 1px solid #555; }
+    #heat-fill { height:100%; width:100%; background: linear-gradient(90deg,#ff6600,#ff2200); transform-origin:left; transform:scaleX(0); }
+    #health-fill { height:100%; width:100%; background: linear-gradient(90deg,#33cc33,#228822); transform-origin:left; transition: transform 0.15s; }
+    #wanted { position: absolute; top: 28px; right: 40px; display:flex; gap:10px; }
+    .star { width:26px; height:26px; background:#222; border-radius:50%; border:2px solid #555; transition:all 0.2s; }
+    .star.active { background:#ffd700; border-color:#fff; box-shadow:0 0 10px #ffd700; }
+    #speed { position: absolute; bottom: 28px; left: 50%; transform: translateX(-50%); font-size: 30px; font-weight: bold; color: #00ffcc; }
+    #controls-hint { position: absolute; bottom: 18px; right: 18px; font-size: 13px; background: rgba(0,0,0,0.6); padding: 10px 14px; border-radius: 8px; line-height: 1.6; text-align: right; }
+    #loading { position:absolute; top:0; left:0; width:100%; height:100%; background:#111; color:#fff; display:flex; flex-direction:column; justify-content:center; align-items:center; z-index:100; }
+    #loading h2 { margin: 0 0 8px; font-size: 28px; color:#00ffcc; }
+    #load-sub { font-size: 15px; color: #888; margin-bottom: 24px; }
+    #progress-bar-wrap { width: 320px; height: 12px; background:#333; border-radius:6px; overflow:hidden; }
+    #progress-bar { height:100%; width:0%; background: linear-gradient(90deg,#00ffcc,#00aaff); border-radius:6px; transition: width 0.2s; }
+    #load-status { margin-top: 12px; font-size: 13px; color: #aaa; }
+    .spinner { border:5px solid #333; border-top:5px solid #00ffcc; border-radius:50%; width:44px; height:44px; animation:spin 0.9s linear infinite; margin-bottom:20px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #click-prompt { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:rgba(0,0,0,0.75); color:#fff; padding:16px 28px; border-radius:10px; font-size:18px; pointer-events:none; }
+    #vehicle-label { position:absolute; top:80px; left:50%; transform:translateX(-50%); font-size:16px; color:#00ffcc; opacity:0; transition:opacity 0.4s; }
+    #vehicle-label.show { opacity:1; }
+    #hotwire-hud { position:absolute; bottom:130px; left:50%; transform:translateX(-50%); background:rgba(0,0,0,0.88); border:2px solid #ff8800; border-radius:10px; padding:14px 28px; text-align:center; display:none; pointer-events:none; min-width:300px; }
+    #hotwire-title { color:#ff8800; font-size:18px; font-weight:bold; letter-spacing:2px; margin-bottom:10px; }
+    #hotwire-bar-wrap { width:260px; height:10px; background:#2a1800; border-radius:5px; overflow:hidden; margin-bottom:8px; }
+    #hotwire-bar { height:100%; width:0%; background:linear-gradient(90deg,#ff4400,#ffcc00); border-radius:5px; }
+    #hotwire-warn { color:#ff4444; font-size:12px; letter-spacing:1px; animation:blink 0.6s infinite; }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+    #base-alert { position:absolute; top:70px; left:50%; transform:translateX(-50%); background:rgba(80,0,0,0.8); border:2px solid #ff2200; border-radius:8px; padding:8px 20px; color:#ff4444; font-size:14px; font-weight:bold; letter-spacing:2px; display:none; pointer-events:none; animation:blink 0.8s infinite; }
+  </style>
+</head>
+<body>
+
+<div id="loading">
+  <div class="spinner"></div>
+  <h2>Asphalt &amp; Iron</h2>
+  <div id="load-sub">Loading vehicle models…</div>
+  <div id="progress-bar-wrap"><div id="progress-bar"></div></div>
+  <div id="load-status">Starting…</div>
+</div>
+
+<div id="ui" style="display:none;">
+  <div id="crosshair"><canvas id="xhair-canvas" width="60" height="60"></canvas></div>
+  <div id="minimap"><canvas id="minimap-canvas" width="180" height="180"></canvas></div>
+  <div id="weapon-label">Glock 17</div>
+  <div id="ammo">17 / 150</div>
+  <div id="bars">
+    <div class="bar-wrap"><div id="health-fill"></div></div>
+    <div class="bar-wrap"><div id="heat-fill"></div></div>
+  </div>
+  <div id="wanted">
+    <div class="star" id="star0"></div>
+    <div class="star" id="star1"></div>
+    <div class="star" id="star2"></div>
+    <div class="star" id="star3"></div>
+    <div class="star" id="star4"></div>
+  </div>
+  <div id="speed"></div>
+  <div id="vehicle-label"></div>
+  <div id="hotwire-hud">
+    <div id="hotwire-title">⚡ HOTWIRING...</div>
+    <div id="hotwire-bar-wrap"><div id="hotwire-bar"></div></div>
+    <div id="hotwire-warn">⚠ STAY STILL — YOU'RE EXPOSED ⚠</div>
+  </div>
+  <div id="base-alert">🔴 MILITARY BASE — LETHAL FORCE AUTHORIZED</div>
+  <div id="bust-screen" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.82);z-index:50;flex-direction:column;align-items:center;justify-content:center;">
+    <div style="font-family:monospace;font-size:72px;font-weight:900;color:#ff2200;text-shadow:0 0 40px #ff0000;letter-spacing:6px;">BUSTED!</div>
+    <div style="color:#fff;font-family:monospace;font-size:20px;margin-top:16px;opacity:0.85;">Prison bus en route...</div>
+  </div>
+  <div id="prison-hud" style="display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,0.75);border:2px solid #884400;border-radius:8px;padding:18px 36px;font-family:monospace;color:#ffaa44;font-size:18px;text-align:center;z-index:40;"></div>
+  <div id="controls-hint">
+    WASD – Move / Drive<br>
+    Mouse – Look<br>
+    Click – Shoot<br>
+    F – Enter / Exit vehicle<br>
+    F (military) – Hotwire (3–4 sec)<br>
+    R – Reload &nbsp; E – Crime<br>
+    <span style="color:#66ff44">◆ Military base: East of city</span>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+} }
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+// ── RENDERER ─────────────────────────────────────────────────────────────────
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference:'high-performance' });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5)); // cap pixel ratio
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.appendChild(renderer.domElement);
+window.addEventListener('resize', () => {
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+});
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x87CEEB, 0.0045);
+const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.2, 500);
+
+// ── SKY ───────────────────────────────────────────────────────────────────────
+const skyMat = new THREE.ShaderMaterial({
+  uniforms: { time: { value: 0 } },
+  vertexShader: `varying vec3 vPos; void main(){ vPos=(modelMatrix*vec4(position,1.0)).xyz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+  fragmentShader: `varying vec3 vPos; uniform float time;
+    void main(){
+      float d=sin(time*0.04)*0.5+0.5;
+      vec3 night=vec3(0.02,0.02,0.08); vec3 day=vec3(0.38,0.6,0.9);
+      gl_FragColor=vec4(mix(night,day,d),1.0);
+    }`,
+  side: THREE.BackSide
+});
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(250,32,32), skyMat));
+
+// ── LIGHTS ───────────────────────────────────────────────────────────────────
+scene.add(new THREE.HemisphereLight(0xffffbb, 0x080820, 0.7));
+const sun = new THREE.DirectionalLight(0xfff0dd, 1.3);
+sun.position.set(60, 80, 50);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.near = 0.5; sun.shadow.camera.far = 200;
+[-80,80].forEach(v => { sun.shadow.camera.left = sun.shadow.camera.bottom = v < 0 ? v : undefined; sun.shadow.camera.right = sun.shadow.camera.top = v > 0 ? v : undefined; });
+sun.shadow.camera.left = -80; sun.shadow.camera.right = 80;
+sun.shadow.camera.top = 80; sun.shadow.camera.bottom = -80;
+scene.add(sun);
+
+// ── MODEL REGISTRY ───────────────────────────────────────────────────────────
+const models = {
+  playerCar: null,
+  policeCar: null,
+  ambulance: null,
+  firetruck: null,
+  tank: null,
+  prisonBus: null,
+  trafficVariants: []
+};
+
+const loader = new GLTFLoader();
+let loadedCount = 0;
+const TOTAL_LOADS = 7; // 6 named + 1 pack
+
+// ── PRISON / ARREST GLOBALS ──────────────────────────────────────────────────
+const PRISON_POS        = new THREE.Vector3(-20, 0, 200);
+const POLICE_STATION_POS = new THREE.Vector3(0, 0, -115);
+let prisonState   = 'free'; // 'free' | 'busted' | 'waiting' | 'transit' | 'prison'
+let prisonTimer   = 0;
+let prisonBusVehicle = null;
+let arrestedPos   = null;
+
+function setProgress(count, label) {
+  document.getElementById('progress-bar').style.width = (count / TOTAL_LOADS * 100) + '%';
+  document.getElementById('load-status').textContent = label;
+}
+
+// ── MODEL PROCESSING ─────────────────────────────────────────────────────────
+function processModel(gltf, targetLength) {
+  const model = gltf.scene;
+  model.traverse(c => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
+
+  // Reset to identity so bounding box is in pure local space
+  model.position.set(0, 0, 0);
+  model.rotation.set(0, 0, 0);
+  model.scale.set(1, 1, 1);
+  model.updateMatrixWorld(true);
+
+  // Check initial orientation
+  const box0 = new THREE.Box3().setFromObject(model);
+  const size0 = box0.getSize(new THREE.Vector3());
+
+  // Fix pitch: if model is nose-down / standing upright (Y >> X and Z), rotate to lay flat
+  if (size0.y > size0.z * 1.5 && size0.y > size0.x * 1.5) {
+    model.rotation.x = -Math.PI / 2;
+    model.updateMatrixWorld(true);
+  }
+
+  // Re-check after pitch fix
+  const box0b = new THREE.Box3().setFromObject(model);
+  const size0b = box0b.getSize(new THREE.Vector3());
+  // If model's longest horizontal axis is X (not Z), rotate to align length → Z axis
+  if (size0b.x > size0b.z * 1.2) {
+    model.rotation.y = Math.PI / 2;
+    model.updateMatrixWorld(true);
+  }
+
+  const box = new THREE.Box3().setFromObject(model);
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+
+  const scale = targetLength / Math.max(size.z, size.x, 0.01);
+  model.scale.set(scale, scale, scale);
+
+  // Center on XZ, lift bottom flush to y=0
+  model.position.set(
+    -center.x * scale,
+    -box.min.y * scale,
+    -center.z * scale
+  );
+
+  const wrapper = new THREE.Group();
+  wrapper.add(model);
+  return wrapper;
+}
+
+function fallbackCar(color) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(
+    new THREE.BoxGeometry(2.1, 1.1, 4.4),
+    new THREE.MeshStandardMaterial({ color })
+  );
+  body.position.y = 0.55; body.castShadow = true;
+  g.add(body);
+  return g;
+}
+
+// ── LOAD NAMED MODELS ────────────────────────────────────────────────────────
+const namedLoads = [
+  { path: 'models/player_car.glb',  key: 'playerCar', length: 4.8,  fallbackColor: 0xaa2222, label: 'Player car'   },
+  { path: 'models/police_car.glb',  key: 'policeCar', length: 4.8,  fallbackColor: 0x111155, label: 'Police car'   },
+  { path: 'models/ambulance.glb',   key: 'ambulance', length: 5.2,  fallbackColor: 0xffffff, label: 'Ambulance'    },
+  { path: 'models/firetruck.glb',   key: 'firetruck', length: 5.5,  fallbackColor: 0xcc1111, label: 'Firetruck'    },
+  { path: 'models/tank.glb',        key: 'tank',      length: 7.0,  fallbackColor: 0x3a5a30, label: 'KV-2 Tank'   },
+  { path: 'models/prison_bus.glb',  key: 'prisonBus', length: 9.5,  fallbackColor: 0x336622, label: 'Prison Bus'   },
+];
+
+namedLoads.forEach(cfg => {
+  loader.load(
+    cfg.path,
+    gltf => {
+      models[cfg.key] = processModel(gltf, cfg.length);
+      loadedCount++;
+      setProgress(loadedCount, `Loaded: ${cfg.label}`);
+      checkAllLoaded();
+    },
+    undefined,
+    err => {
+      console.warn(`Could not load ${cfg.path}:`, err);
+      models[cfg.key] = fallbackCar(cfg.fallbackColor);
+      loadedCount++;
+      setProgress(loadedCount, `Fallback: ${cfg.label}`);
+      checkAllLoaded();
+    }
+  );
+});
+
+// ── LOAD TRAFFIC PACK ────────────────────────────────────────────────────────
+loader.load(
+  'models/traffic_pack.glb',
+  gltf => {
+    const root = gltf.scene;
+
+    // Recursively collect leaf-level groups that look like individual cars
+    // (bounding box roughly car-sized, not the whole scene)
+    function findCarCandidates(node, maxDim) {
+      const results = [];
+      for (const child of node.children) {
+        let meshCount = 0;
+        child.traverse(c => { if (c.isMesh) meshCount++; });
+        if (meshCount === 0) continue;
+
+        // Compute child's own bounding box
+        const b = new THREE.Box3().setFromObject(child);
+        const s = b.getSize(new THREE.Vector3());
+        const longest = Math.max(s.x, s.z);
+
+        // Car-like: 1.5m–12m long, not taller than 5m, reasonable proportions
+        if (longest > 1.5 && longest < 12 && s.y < 5) {
+          results.push(child.clone());
+        } else if (longest >= 12 && child.children.length > 0) {
+          // This node is too big — go deeper
+          results.push(...findCarCandidates(child, maxDim));
+        }
+      }
+      return results;
+    }
+
+    const candidates = findCarCandidates(root, 20);
+
+    if (candidates.length >= 2) {
+      candidates.forEach(child => {
+        const fakeGltf = { scene: child };
+        const wrapper = processModel(fakeGltf, 4.5);
+        // Flip inner model 180° so nose faces +Z — traffic GLBs are often exported nose-backward
+        if (wrapper.children.length > 0) wrapper.children[0].rotation.y += Math.PI;
+        models.trafficVariants.push(wrapper);
+      });
+    } else {
+      // Fallback: whole scene treated as one car template
+      models.trafficVariants.push(processModel(gltf, 4.5));
+    }
+
+    // Always keep at least one fallback traffic variant
+    if (models.trafficVariants.length === 0) {
+      [0x3a7bd5, 0xe8b86d, 0x6dbf67, 0xd56c6c, 0xd5c36a].forEach(c =>
+        models.trafficVariants.push(fallbackCar(c))
+      );
+    }
+
+    loadedCount++;
+    setProgress(loadedCount, `Traffic pack: ${models.trafficVariants.length} variants`);
+    checkAllLoaded();
+  },
+  undefined,
+  err => {
+    console.warn('Traffic pack failed:', err);
+    [0x3a7bd5, 0xe8b86d, 0x6dbf67, 0xd56c6c, 0xd5c36a].forEach(c =>
+      models.trafficVariants.push(fallbackCar(c))
+    );
+    loadedCount++;
+    setProgress(loadedCount, 'Traffic: using fallback colors');
+    checkAllLoaded();
+  }
+);
+
+// ── GAME GLOBALS ─────────────────────────────────────────────────────────────
+let player, playerGroup, weaponGroup, flashMesh;
+let allCars = [], allPeds = [], deadBodies = [], activeAmbulance = null, activeFiretruck = null;
+const blockSize = 35, roadW = 9, MAP_R = 3;
+const buildings = [], intersections = [], roadIntersections = [];
+const keyState = {};
+let cameraYaw = 0, cameraPitch = 0.3, isLocked = false, lastFireTime = 0;
+
+// ── MILITARY BASE GLOBALS ─────────────────────────────────────────────────────
+const BASE = { minX:172, maxX:305, minZ:-88, maxZ:88 };
+const guardPosts = [];          // { pos:Vector3, shootTimer, range }
+let playerInBase = false;
+let baseAlertTimer = 0;
+const hotwire = { active:false, timer:0, duration:3.5, target:null };
+let guardShootTimer = 0;
+
+// ── HUMAN BUILDER ─────────────────────────────────────────────────────────────
+function createHuman(type = 'civilian') {
+  const g = new THREE.Group();
+
+  const skinTones = [0xffcba4, 0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524];
+  const skin = skinTones[Math.floor(Math.random() * skinTones.length)];
+
+  let shirtCol, pantsCol, shoeCol = 0x181210;
+  if (type === 'police') {
+    shirtCol = 0x1a237e; pantsCol = 0x0d1b5e; shoeCol = 0x111111;
+  } else if (type === 'swat') {
+    shirtCol = 0x1c1c2e; pantsCol = 0x101018; shoeCol = 0x1a1a22;
+  } else if (type === 'medic') {
+    shirtCol = 0xeeeeee; pantsCol = 0x1e3ea0; shoeCol = 0x2a3a55;
+  } else if (type === 'firefighter') {
+    shirtCol = 0xcc3300; pantsCol = 0x991800; shoeCol = 0x1a1a1a;
+  } else {
+    const hues = [0.0,0.04,0.55,0.62,0.72,0.36,0.12,0.08];
+    const h = hues[Math.floor(Math.random()*hues.length)] + (Math.random()-0.5)*0.06;
+    shirtCol = new THREE.Color().setHSL(h, 0.65+Math.random()*0.25, 0.38+Math.random()*0.22).getHex();
+    pantsCol = new THREE.Color().setHSL(Math.random()*0.12+0.54, 0.22, 0.24+Math.random()*0.12).getHex();
+  }
+
+  const sMat   = new THREE.MeshStandardMaterial({color:skin,   roughness:0.72});
+  const tMat   = new THREE.MeshStandardMaterial({color:shirtCol, roughness:0.78});
+  const pMat   = new THREE.MeshStandardMaterial({color:pantsCol, roughness:0.75});
+  const shoMat = new THREE.MeshStandardMaterial({color:shoeCol,  roughness:0.55});
+  const beltM  = new THREE.MeshStandardMaterial({color:0x1e130a, roughness:0.5,  metalness:0.1});
+  const darkM  = new THREE.MeshStandardMaterial({color:0x0e0e0e, roughness:0.4});
+
+  // Helper: create mesh, cast shadow, add to parent (default = g)
+  const mk = (geo, mat, x, y, z, par=g) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    par.add(m);
+    return m;
+  };
+
+  // ── TORSO ──────────────────────────────────────────────────────────────────
+  mk(new THREE.BoxGeometry(0.50, 0.22, 0.26), pMat,   0, 0.82, 0);     // hips
+  mk(new THREE.BoxGeometry(0.48, 0.24, 0.25), tMat,   0, 1.04, 0);     // lower torso
+  mk(new THREE.BoxGeometry(0.54, 0.24, 0.26), tMat,   0, 1.26, 0);     // upper chest
+  mk(new THREE.BoxGeometry(0.34, 0.13, 0.25), tMat,   0, 1.40, 0);     // collar area
+  mk(new THREE.BoxGeometry(0.52, 0.07, 0.27), beltM,  0, 0.71, 0);     // belt
+  // Belt buckle
+  mk(new THREE.BoxGeometry(0.07, 0.07, 0.05), new THREE.MeshStandardMaterial({color:0xb8972a,roughness:0.3,metalness:0.6}), 0, 0.71, 0.145);
+
+  // ── NECK (slim cylinder, properly bridging collar → head) ──────────────────
+  mk(new THREE.CylinderGeometry(0.072, 0.090, 0.22, 10), sMat, 0, 1.52, 0);
+
+  // ── HEAD ───────────────────────────────────────────────────────────────────
+  mk(new THREE.SphereGeometry(0.195, 16, 12), sMat,   0,      1.72,  0);    // skull
+  mk(new THREE.SphereGeometry(0.160, 12,  8), sMat,   0,      1.60,  0.02); // jaw/chin
+  mk(new THREE.SphereGeometry(0.058,  8,  6), sMat,   0.196,  1.70,  0);    // left ear
+  mk(new THREE.SphereGeometry(0.058,  8,  6), sMat,  -0.196,  1.70,  0);    // right ear
+  mk(new THREE.SphereGeometry(0.042,  8,  6), sMat,   0,      1.695, 0.188);// nose
+  // Cheekbones (subtle width)
+  mk(new THREE.SphereGeometry(0.050,  8,  6), sMat,   0.140,  1.68,  0.155);
+  mk(new THREE.SphereGeometry(0.050,  8,  6), sMat,  -0.140,  1.68,  0.155);
+  // Eye whites
+  const whiM = new THREE.MeshStandardMaterial({color:0xf0f0f0, roughness:0.3});
+  mk(new THREE.SphereGeometry(0.056, 8, 6), whiM,   0.077, 1.730, 0.165);
+  mk(new THREE.SphereGeometry(0.056, 8, 6), whiM,  -0.077, 1.730, 0.165);
+  // Pupils
+  const eyeM = new THREE.MeshStandardMaterial({color:0x111111, roughness:0.1});
+  mk(new THREE.SphereGeometry(0.038, 8, 6), eyeM,   0.077, 1.730, 0.178);
+  mk(new THREE.SphereGeometry(0.038, 8, 6), eyeM,  -0.077, 1.730, 0.178);
+  // Eyebrows
+  mk(new THREE.BoxGeometry(0.072, 0.020, 0.025), darkM,   0.077, 1.760, 0.170);
+  mk(new THREE.BoxGeometry(0.072, 0.020, 0.025), darkM,  -0.077, 1.760, 0.170);
+  // Mouth
+  mk(new THREE.BoxGeometry(0.085, 0.018, 0.025), darkM,   0,     1.645, 0.178);
+  // Nostrils
+  mk(new THREE.SphereGeometry(0.016, 6, 4), darkM,  0.018, 1.682, 0.225);
+  mk(new THREE.SphereGeometry(0.016, 6, 4), darkM, -0.018, 1.682, 0.225);
+
+  // ── LEFT LEG (pivot group at hip socket) ────────────────────────────────────
+  const leftLegG = new THREE.Group(); leftLegG.position.set(-0.145, 0.82, 0); g.add(leftLegG);
+  mk(new THREE.BoxGeometry(0.21, 0.36, 0.22), pMat,   0, -0.20, 0,  leftLegG); // thigh
+  mk(new THREE.SphereGeometry(0.095, 8, 6),   pMat,   0, -0.39, 0.04, leftLegG); // kneecap
+  mk(new THREE.BoxGeometry(0.18, 0.34, 0.20), pMat,   0, -0.58, 0,  leftLegG); // shin
+  mk(new THREE.SphereGeometry(0.072, 8, 6),   sMat,   0, -0.76, 0,  leftLegG); // ankle
+  mk(new THREE.BoxGeometry(0.21, 0.10, 0.31), shoMat, 0, -0.83, 0.03, leftLegG); // shoe upper
+  mk(new THREE.BoxGeometry(0.22, 0.04, 0.33), darkM,  0, -0.89, 0.02, leftLegG); // sole
+
+  // ── RIGHT LEG ───────────────────────────────────────────────────────────────
+  const rightLegG = new THREE.Group(); rightLegG.position.set(0.145, 0.82, 0); g.add(rightLegG);
+  mk(new THREE.BoxGeometry(0.21, 0.36, 0.22), pMat,   0, -0.20, 0,  rightLegG);
+  mk(new THREE.SphereGeometry(0.095, 8, 6),   pMat,   0, -0.39, 0.04, rightLegG);
+  mk(new THREE.BoxGeometry(0.18, 0.34, 0.20), pMat,   0, -0.58, 0,  rightLegG);
+  mk(new THREE.SphereGeometry(0.072, 8, 6),   sMat,   0, -0.76, 0,  rightLegG);
+  mk(new THREE.BoxGeometry(0.21, 0.10, 0.31), shoMat, 0, -0.83, 0.03, rightLegG);
+  mk(new THREE.BoxGeometry(0.22, 0.04, 0.33), darkM,  0, -0.89, 0.02, rightLegG);
+
+  // ── LEFT ARM (pivot group at shoulder) ──────────────────────────────────────
+  const leftArmG = new THREE.Group(); leftArmG.position.set(-0.325, 1.30, 0); g.add(leftArmG);
+  mk(new THREE.SphereGeometry(0.100, 10, 6), tMat,  0,     0,      0,    leftArmG); // shoulder cap
+  mk(new THREE.BoxGeometry(0.175, 0.28, 0.175), tMat, 0, -0.175, 0,    leftArmG); // upper arm
+  mk(new THREE.SphereGeometry(0.085,  8, 6), sMat,  0,  -0.330, 0,    leftArmG); // elbow
+  mk(new THREE.BoxGeometry(0.155, 0.26, 0.155), sMat, 0, -0.475, 0,    leftArmG); // forearm
+  mk(new THREE.SphereGeometry(0.065,  8, 6), sMat,  0,  -0.615, 0,    leftArmG); // wrist
+  mk(new THREE.BoxGeometry(0.130, 0.105, 0.175), sMat, 0, -0.680, 0.015, leftArmG); // palm
+  mk(new THREE.BoxGeometry(0.120, 0.055, 0.145), sMat, 0, -0.745, 0.030, leftArmG); // fingers
+
+  // ── RIGHT ARM ───────────────────────────────────────────────────────────────
+  const rightArmG = new THREE.Group(); rightArmG.position.set(0.325, 1.30, 0); g.add(rightArmG);
+  mk(new THREE.SphereGeometry(0.100, 10, 6), tMat,  0,     0,      0,    rightArmG);
+  mk(new THREE.BoxGeometry(0.175, 0.28, 0.175), tMat, 0, -0.175, 0,    rightArmG);
+  mk(new THREE.SphereGeometry(0.085,  8, 6), sMat,  0,  -0.330, 0,    rightArmG);
+  mk(new THREE.BoxGeometry(0.155, 0.26, 0.155), sMat, 0, -0.475, 0,    rightArmG);
+  mk(new THREE.SphereGeometry(0.065,  8, 6), sMat,  0,  -0.615, 0,    rightArmG);
+  mk(new THREE.BoxGeometry(0.130, 0.105, 0.175), sMat, 0, -0.680, 0.015, rightArmG);
+  mk(new THREE.BoxGeometry(0.120, 0.055, 0.145), sMat, 0, -0.745, 0.030, rightArmG);
+
+  // ── TYPE-SPECIFIC DETAILS ───────────────────────────────────────────────────
+  if (type === 'police') {
+    const capM = new THREE.MeshStandardMaterial({color:0x0c1850, roughness:0.5});
+    const badM = new THREE.MeshStandardMaterial({color:0xffd700, roughness:0.25, metalness:0.7});
+    mk(new THREE.CylinderGeometry(0.215,0.215,0.09,14), capM,  0, 1.870, 0);  // brim
+    mk(new THREE.CylinderGeometry(0.100,0.215,0.13,14), capM,  0, 1.945, 0);  // crown
+    mk(new THREE.BoxGeometry(0.105,0.065,0.04), badM,  0, 1.265, 0.145);       // chest badge
+    mk(new THREE.BoxGeometry(0.040,0.040,0.04), badM, -0.185, 1.270, 0.140);   // shoulder pip L
+    mk(new THREE.BoxGeometry(0.040,0.040,0.04), badM,  0.185, 1.270, 0.140);   // shoulder pip R
+    // Epaulettes
+    mk(new THREE.BoxGeometry(0.105,0.04,0.10), new THREE.MeshStandardMaterial({color:0x1a237e}),  0.280, 1.340, 0);
+    mk(new THREE.BoxGeometry(0.105,0.04,0.10), new THREE.MeshStandardMaterial({color:0x1a237e}), -0.280, 1.340, 0);
+    // Gun holster hint
+    mk(new THREE.BoxGeometry(0.06,0.10,0.05), new THREE.MeshStandardMaterial({color:0x3a2a14,roughness:0.6}), 0.265, 0.73, 0.14);
+  } else if (type === 'swat') {
+    const helM = new THREE.MeshStandardMaterial({color:0x18182a, roughness:0.25, metalness:0.2});
+    const vstM = new THREE.MeshStandardMaterial({color:0x22223a, roughness:0.55});
+    mk(new THREE.SphereGeometry(0.210,14,10), helM,  0, 1.80, 0);
+    mk(new THREE.BoxGeometry(0.055,0.30,0.035), new THREE.MeshStandardMaterial({color:0xaaaaaa,metalness:0.5}), 0, 1.75, 0.21); // visor strip
+    mk(new THREE.BoxGeometry(0.60,0.50,0.14), vstM,  0, 1.22, 0.12); // tactical vest
+    mk(new THREE.BoxGeometry(0.07,0.28,0.08), vstM,  0.22, 1.18, 0.19); // mag pouch L
+    mk(new THREE.BoxGeometry(0.07,0.28,0.08), vstM, -0.22, 1.18, 0.19); // mag pouch R
+    mk(new THREE.BoxGeometry(0.17,0.07,0.05), new THREE.MeshStandardMaterial({color:0xdddd00}), 0, 1.30, 0.20); // SWAT text hint
+  } else if (type === 'medic') {
+    const redM = new THREE.MeshStandardMaterial({color:0xff1111});
+    mk(new THREE.BoxGeometry(0.17,0.040,0.05), redM,  0, 1.26, 0.140); // cross H
+    mk(new THREE.BoxGeometry(0.04,0.170,0.05), redM,  0, 1.26, 0.140); // cross V
+    mk(new THREE.BoxGeometry(0.22,0.04,0.10), new THREE.MeshStandardMaterial({color:0x2255cc}), 0.280,0.73,0), // armband
+    mk(new THREE.BoxGeometry(0.07,0.04,0.02), redM, 0.280, 0.73, 0.055);
+    const hc = [0x1a0a00,0x2d1a00,0x5c3a1e,0xaa6622,0xe8c080][Math.floor(Math.random()*5)];
+    mk(new THREE.SphereGeometry(0.205,12,8), new THREE.MeshStandardMaterial({color:hc,roughness:0.9}), 0, 1.80, -0.02);
+  } else if (type === 'firefighter') {
+    const helM = new THREE.MeshStandardMaterial({color:0xdd3800});
+    const refM = new THREE.MeshStandardMaterial({color:0xffff00, roughness:0.3, emissive:0x555500, emissiveIntensity:0.2});
+    mk(new THREE.CylinderGeometry(0.240,0.215,0.12,14), helM,  0, 1.890, 0);
+    mk(new THREE.CylinderGeometry(0.125,0.215,0.14,14), helM,  0, 1.970, 0);
+    mk(new THREE.BoxGeometry(0.56,0.06,0.28), refM, 0, 1.090, 0); // hi-vis stripe
+    mk(new THREE.BoxGeometry(0.56,0.06,0.28), refM, 0, 0.795, 0); // hi-vis stripe
+    mk(new THREE.BoxGeometry(0.06,0.06,0.28), refM, 0.275, 0.975, 0); // side stripe L
+    mk(new THREE.BoxGeometry(0.06,0.06,0.28), refM,-0.275, 0.975, 0); // side stripe R
+  } else {
+    const hairColors = [0x0e0600,0x2d1a00,0x5c3a1e,0xaa6622,0xe8c080,0xeeeeee,0x111111,0xa02020];
+    const hairCol = hairColors[Math.floor(Math.random()*hairColors.length)];
+    mk(new THREE.SphereGeometry(0.205,14,10), new THREE.MeshStandardMaterial({color:hairCol,roughness:0.95}), 0, 1.790, -0.018);
+    // Ears tinted with hair on top (subtle)
+  }
+
+  // Attach limb refs for external animation
+  g.leftLeg = leftLegG; g.rightLeg = rightLegG;
+  g.leftArm = leftArmG; g.rightArm = rightArmG;
+
+  return g;
+}
+
+// ── CHECK ALL LOADED ─────────────────────────────────────────────────────────
+function checkAllLoaded() {
+  if (loadedCount < TOTAL_LOADS) return;
+  document.getElementById('loading').style.display = 'none';
+  document.getElementById('ui').style.display = 'block';
+  initGame();
+}
+
+// ── PROCEDURAL CITY ──────────────────────────────────────────────────────────
+function initGame() {
+  // ── GROUND TEXTURE (asphalt with baked road markings) ────────────────────────
+  const roadTC = document.createElement('canvas'); roadTC.width = roadTC.height = 512;
+  const rCtx = roadTC.getContext('2d');
+  rCtx.fillStyle = '#1c1c1c'; rCtx.fillRect(0,0,512,512);
+  for(let i=0;i<5000;i++){
+    const v=Math.random()*18+4|0;
+    rCtx.fillStyle=`rgba(${v},${v},${v},0.5)`;
+    rCtx.fillRect(Math.random()*512,Math.random()*512,2,1);
+  }
+  const roadTex = new THREE.CanvasTexture(roadTC);
+  roadTex.wrapS = roadTex.wrapT = THREE.RepeatWrapping;
+  roadTex.repeat.set(28,28);
+
+  // ── GROUND PLANE ──────────────────────────────────────────────────────────────
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(800, 800),
+    new THREE.MeshStandardMaterial({map:roadTex, roughness:0.92})
+  );
+  ground.rotation.x = -Math.PI/2; ground.receiveShadow = true; scene.add(ground);
+
+  // ── 8 SHARED FACADE MATERIALS (256×512 quality, reused across all buildings) ──
+  const FACADE_STYLES = [
+    {bg:'#8a8a84', winLit:'rgba(255,215,120,0.95)', winDk:'rgba(10,12,16,0.95)', brick:false, noise:true,  metal:0.0,  name:'concrete'},
+    {bg:'#6e3a2a', winLit:'rgba(255,205,100,0.92)', winDk:'rgba(8,6,10,0.95)',   brick:true,  noise:false, metal:0.0,  name:'brick'},
+    {bg:'#24304a', winLit:'rgba(130,190,255,0.94)', winDk:'rgba(16,24,38,0.95)', brick:false, noise:false, metal:0.22, name:'glass'},
+    {bg:'#7a6a50', winLit:'rgba(255,230,140,0.92)', winDk:'rgba(12,9,7,0.95)',   brick:false, noise:true,  metal:0.0,  name:'sandstone'},
+    {bg:'#2a2a2a', winLit:'rgba(200,230,255,0.9)',  winDk:'rgba(18,26,36,0.95)', brick:false, noise:false, metal:0.18, name:'steel'},
+    {bg:'#5c3020', winLit:'rgba(255,200,90,0.9)',   winDk:'rgba(8,5,4,0.95)',    brick:true,  noise:false, metal:0.0,  name:'redbrick'},
+    {bg:'#3a4a5a', winLit:'rgba(160,210,255,0.9)',  winDk:'rgba(14,20,30,0.95)', brick:false, noise:true,  metal:0.1,  name:'slate'},
+    {bg:'#6a5a3a', winLit:'rgba(255,240,160,0.9)',  winDk:'rgba(10,8,5,0.95)',   brick:false, noise:true,  metal:0.0,  name:'tan'},
+  ];
+  const facadeMats = FACADE_STYLES.map(s => {
+    const fc = document.createElement('canvas'); fc.width=256; fc.height=512;
+    const fx = fc.getContext('2d');
+    // Base colour
+    fx.fillStyle = s.bg; fx.fillRect(0,0,256,512);
+    // Surface noise/grain
+    if(s.noise){
+      for(let i=0;i<2200;i++){
+        const v=(Math.random()*16|0); fx.fillStyle=`rgba(${v},${v},${v},0.18)`;
+        fx.fillRect(Math.random()*256, Math.random()*512, Math.random()<0.5?2:1, 1);
+      }
+    }
+    // Brick coursing
+    if(s.brick){
+      fx.strokeStyle='rgba(0,0,0,0.28)'; fx.lineWidth=2;
+      for(let r=0;r<512;r+=11){
+        fx.beginPath(); fx.moveTo(r%22?10:0,r); fx.lineTo(256,r); fx.stroke();
+      }
+      fx.strokeStyle='rgba(0,0,0,0.14)'; fx.lineWidth=1;
+      for(let r=0;r<512;r+=11){
+        for(let c=0;c<256;c+=40){
+          fx.beginPath(); fx.moveTo(c+(r%22?0:20),r); fx.lineTo(c+(r%22?0:20),r+11); fx.stroke();
+        }
+      }
+    }
+    // Window grid
+    const wW=18, wH=24, gapX=9, gapY=10, topOff=18;
+    const wC=Math.floor((256-gapX)/(wW+gapX));
+    const wR=Math.floor((512-topOff-36)/(wH+gapY));
+    for(let r=0;r<wR;r++){
+      for(let c=0;c<wC;c++){
+        const lit=Math.random()>0.32;
+        const wx=gapX+c*(wW+gapX), wy=topOff+r*(wH+gapY);
+        // Frame shadow
+        fx.fillStyle='rgba(0,0,0,0.55)';
+        fx.fillRect(wx-1, wy-1, wW+2, wH+2);
+        // Glass pane
+        fx.fillStyle = lit ? s.winLit : s.winDk;
+        fx.fillRect(wx, wy, wW, wH);
+        // Reflection glint (lit windows only)
+        if(lit){
+          fx.fillStyle='rgba(255,255,255,0.22)';
+          fx.fillRect(wx+1, wy+1, 5, 7);
+          fx.fillStyle='rgba(255,255,255,0.1)';
+          fx.fillRect(wx+wW-4, wy+1, 3, wH-2);
+        }
+        // Window sill
+        fx.fillStyle='rgba(0,0,0,0.2)';
+        fx.fillRect(wx-1, wy+wH, wW+2, 3);
+      }
+      // Floor separator
+      fx.strokeStyle='rgba(0,0,0,0.12)'; fx.lineWidth=1;
+      fx.beginPath(); fx.moveTo(0, topOff+r*(wH+gapY)-2); fx.lineTo(256, topOff+r*(wH+gapY)-2); fx.stroke();
+    }
+    // Ground floor — darker shopfront
+    fx.fillStyle='rgba(0,0,0,0.42)'; fx.fillRect(0,476,256,36);
+    // Shop windows
+    [18, 90, 162].forEach(sx=>{
+      fx.fillStyle='rgba(30,50,80,0.7)'; fx.fillRect(sx,480,60,30);
+      fx.fillStyle='rgba(200,220,255,0.15)'; fx.fillRect(sx+1,481,58,28);
+    });
+    // Door
+    fx.fillStyle='rgba(60,40,20,0.9)'; fx.fillRect(112,483,32,29);
+    fx.fillStyle='rgba(180,160,120,0.4)'; fx.fillRect(114,485,13,25);
+    const tex = new THREE.CanvasTexture(fc);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    return new THREE.MeshStandardMaterial({map:tex, roughness:0.62-s.metal*0.15, metalness:s.metal});
+  });
+  const roofMat = new THREE.MeshStandardMaterial({color:0x1e1e1e, roughness:0.95});
+  const swMat   = new THREE.MeshStandardMaterial({color:0xa09888, roughness:0.88});
+
+  for(let ix=-MAP_R; ix<=MAP_R; ix++){
+    for(let iz=-MAP_R; iz<=MAP_R; iz++){
+      const cx=ix*(blockSize+roadW), cz=iz*(blockSize+roadW);
+
+      // Sidewalk slab (flat, no curb meshes)
+      const sw=new THREE.Mesh(new THREE.BoxGeometry(blockSize+0.3,0.14,blockSize+0.3), swMat);
+      sw.position.set(cx,0.07,cz); scene.add(sw);
+
+      intersections.push(new THREE.Vector3(cx,0,cz));
+
+      // Buildings (2-3 per block, shared facade materials, no shadow casting)
+      const bCount = 2+Math.floor(Math.random()*2);
+      for(let b=0;b<bCount;b++){
+        const w=6+Math.random()*9, d=6+Math.random()*9, h=10+Math.random()*32;
+        const bx=cx+(Math.random()-0.5)*11, bz2=cz+(Math.random()-0.5)*11;
+        const mat = facadeMats[Math.floor(Math.random()*facadeMats.length)];
+        const bm=new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat);
+        bm.position.set(bx,h/2,bz2);
+        bm.receiveShadow=true; scene.add(bm);
+        // Roof ledge
+        const rf=new THREE.Mesh(new THREE.BoxGeometry(w+0.4,0.5,d+0.4),roofMat);
+        rf.position.set(bx,h+0.25,bz2); scene.add(rf);
+        // Rooftop details — no shadow cast, max 1-2 props per building
+        const rng = Math.random();
+        if(rng>0.45){
+          const aw=1+Math.random()*1.4, ah=0.6+Math.random()*0.9;
+          const ac=new THREE.Mesh(new THREE.BoxGeometry(aw,ah,aw*0.7),
+            new THREE.MeshStandardMaterial({color:0x777777,roughness:0.8}));
+          ac.position.set(bx+(Math.random()-0.5)*(w*0.4),h+0.5+ah/2,bz2+(Math.random()-0.5)*(d*0.4));
+          scene.add(ac);
+        }
+        if(rng>0.65){
+          const tk=new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.6,1.5,9),
+            new THREE.MeshStandardMaterial({color:0x4a3010,roughness:0.95}));
+          tk.position.set(bx+(Math.random()-0.5)*(w*0.3),h+0.5+0.75,bz2+(Math.random()-0.5)*(d*0.3));
+          scene.add(tk);
+        }
+        if(rng>0.78){
+          const ant=new THREE.Mesh(new THREE.CylinderGeometry(0.04,0.04,2.5,4),
+            new THREE.MeshStandardMaterial({color:0x888888,metalness:0.6}));
+          ant.position.set(bx+(Math.random()-0.5)*(w*0.35),h+0.5+1.25,bz2+(Math.random()-0.5)*(d*0.35));
+          scene.add(ant);
+        }
+        buildings.push({min:new THREE.Vector3(bx-w/2,0,bz2-d/2), max:new THREE.Vector3(bx+w/2,h,bz2+d/2)});
+      }
+
+      // Street lamps — visual only, NO PointLights (196 lights removed → huge GPU win)
+      [[-1,-1],[1,1]].forEach(([sx,sz])=>{
+        const lx=cx+sx*(blockSize/2+1.2), lz=cz+sz*(blockSize/2+1.2);
+        const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.09,6,5),
+          new THREE.MeshStandardMaterial({color:0x555555,metalness:0.5}));
+        pole.position.set(lx,3,lz); scene.add(pole);
+        const head=new THREE.Mesh(new THREE.BoxGeometry(0.44,0.17,0.44),
+          new THREE.MeshStandardMaterial({color:0xffee88,emissive:0xffcc44,emissiveIntensity:0.6}));
+        head.position.set(lx,6.1,lz); scene.add(head);
+      });
+    }
+  }
+  // ── ROAD INTERSECTIONS — visual patches + nav nodes ─────────────────────────
+  const intersMat = new THREE.MeshStandardMaterial({color:0x252525, roughness:0.92});
+  const stopMat   = new THREE.MeshStandardMaterial({color:0xdddddd, roughness:0.8});
+  const iSize = roadW + 0.6;
+  for(let ix=-MAP_R; ix<MAP_R; ix++){
+    for(let iz=-MAP_R; iz<MAP_R; iz++){
+      const rx = ix*(blockSize+roadW) + blockSize/2 + roadW/2;
+      const rz = iz*(blockSize+roadW) + blockSize/2 + roadW/2;
+      roadIntersections.push(new THREE.Vector3(rx, 0, rz));
+      // Slightly darker asphalt square at 4-way crossing
+      const patch = new THREE.Mesh(new THREE.PlaneGeometry(iSize+0.2, iSize+0.2), intersMat);
+      patch.rotation.x = -Math.PI/2; patch.position.set(rx, 0.006, rz);
+      patch.receiveShadow = true; scene.add(patch);
+      // Stop-line dashes on each approach
+      [[-1,0,0],[ 1,0,Math.PI],[0,-1,Math.PI/2],[0,1,-Math.PI/2]].forEach(([dx,dz,ry])=>{
+        const sl = new THREE.Mesh(new THREE.PlaneGeometry(iSize*0.7, 0.28), stopMat);
+        sl.rotation.x = -Math.PI/2; sl.rotation.z = ry;
+        sl.position.set(rx + dx*(iSize/2-0.5), 0.008, rz + dz*(iSize/2-0.5));
+        scene.add(sl);
+      });
+    }
+  }
+
+  // Single ambient fill replaces 196 individual PointLights
+  scene.add(new THREE.AmbientLight(0xffdd88, 0.22));
+
+  // ── PLAYER ──────────────────────────────────────────────────────────────────
+  player = {
+    health:100, maxHealth:100, speed:8,
+    weapons:[{ name:'Glock 17', damage:35, fireRate:0.15, magazine:17, spare:150, ammo:17 }],
+    currentWeaponIdx:0, heat:0, maxHeat:100,
+    vehicle:null, inVehicle:false,
+    wanted:0, wantedTimer:0,
+    isReloading:false
+  };
+
+  playerGroup = createHuman('civilian');
+  playerGroup.position.set(0, 0, 0);
+  scene.add(playerGroup);
+
+  weaponGroup = new THREE.Group();
+  const gunBody = new THREE.Mesh(new THREE.BoxGeometry(0.08,0.12,0.4), new THREE.MeshStandardMaterial({color:0x222222}));
+  const gunGrip = new THREE.Mesh(new THREE.BoxGeometry(0.06,0.2,0.1), new THREE.MeshStandardMaterial({color:0x050505}));
+  gunGrip.position.set(0,-0.12,-0.05); gunGrip.rotation.x = Math.PI/8;
+  weaponGroup.add(gunBody, gunGrip);
+  weaponGroup.position.set(0.35,1.0,0.3);
+  playerGroup.add(weaponGroup);
+
+  flashMesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.02,0.08,0.4,8),
+    new THREE.MeshBasicMaterial({ color: 0xffaa00 })
+  );
+  flashMesh.rotation.x = Math.PI/2; flashMesh.position.set(0,0,0.4); flashMesh.visible = false;
+  weaponGroup.add(flashMesh);
+
+  // ── ROAD SPAWN POSITIONS (guaranteed clear of buildings) ────────────────────
+  // Roads run between blocks. Road center between block ix and ix+1 = ix*44+22.
+  // Compute a list of road midpoints for safe spawning.
+  const roadSpawns = [];
+  for(let ix=-MAP_R; ix<MAP_R; ix++){
+    for(let iz=-MAP_R; iz<=MAP_R; iz++){
+      // X-direction road segment (between block ix and ix+1)
+      const rx = ix*(blockSize+roadW) + blockSize/2 + roadW/2;
+      const rz = iz*(blockSize+roadW);
+      for(let t=-1; t<=1; t++) roadSpawns.push(new THREE.Vector3(rx, 0, rz + t*8));
+    }
+  }
+  for(let iz=-MAP_R; iz<MAP_R; iz++){
+    for(let ix=-MAP_R; ix<=MAP_R; ix++){
+      // Z-direction road segment (between block iz and iz+1)
+      const rz = iz*(blockSize+roadW) + blockSize/2 + roadW/2;
+      const rx = ix*(blockSize+roadW);
+      for(let t=-1; t<=1; t++) roadSpawns.push(new THREE.Vector3(rx + t*4, 0, rz));
+    }
+  }
+  function randomRoadSpawn() {
+    return roadSpawns[Math.floor(Math.random()*roadSpawns.length)].clone();
+  }
+
+  // ── SPAWN INITIAL AI (on roads, not inside buildings) ───────────────────────
+  for(let i=0; i<10; i++){
+    allPeds.push(new Pedestrian(randomRoadSpawn(), 'civilian'));
+  }
+  for(let i=0; i<8; i++){
+    allCars.push(new Car(randomRoadSpawn(), 'traffic'));
+  }
+
+  // Player and player car spawn on a road between center block and east block
+  const playerSpawn = new THREE.Vector3(blockSize/2 + roadW/2, 0, 0); // road at x=22
+  playerGroup.position.copy(playerSpawn);
+  const myCar = new Car(new THREE.Vector3(playerSpawn.x, 0, playerSpawn.z + 7), 'player');
+  allCars.push(myCar);
+
+  buildMilitaryBase();
+  buildPoliceStation();
+  buildPrison();
+  animate();
+}
+
+// ── HELPERS ──────────────────────────────────────────────────────────────────
+function isInsideBuilding(pos) {
+  return buildings.some(b => pos.x>b.min.x && pos.x<b.max.x && pos.z>b.min.z && pos.z<b.max.z);
+}
+
+function randomTrafficClone() {
+  if (models.trafficVariants.length === 0) return fallbackCar(0x888888);
+  const idx = Math.floor(Math.random() * models.trafficVariants.length);
+  return models.trafficVariants[idx].clone();
+}
+
+// ── PEDESTRIAN CLASS ─────────────────────────────────────────────────────────
+class Pedestrian {
+  constructor(pos, type) {
+    this.type = type;
+    this.health = (type==='swat') ? 150 : 100;
+    this.mesh = createHuman(type);
+    this.mesh.position.copy(pos);
+    this.state = 'wander';
+    this.target = null;
+    this.timer = Math.random() * 3;
+    this.walkCycle = Math.random() * Math.PI * 2;
+    this.patrolTarget = null;
+    this._moving = false;
+
+    // Scale police down to realistic proportions
+    if (type === 'police') this.mesh.scale.setScalar(0.87);
+    else if (type === 'swat') this.mesh.scale.setScalar(0.93);
+
+    if (type === 'police' || type === 'swat' || type === 'firefighter') {
+      const gun = new THREE.Mesh(new THREE.BoxGeometry(0.05,0.05,0.32), new THREE.MeshStandardMaterial({color:0x111, roughness:0.4, metalness:0.5}));
+      gun.position.set(0.35, 1.02, 0.22); this.mesh.add(gun);
+    }
+    scene.add(this.mesh);
+  }
+
+  update(dt) {
+    if (this.health <= 0) return;
+    this._moving = false;
+
+    if (this.type === 'police' || this.type === 'swat') {
+      const dist = this.mesh.position.distanceTo(playerGroup.position);
+      if (dist < 35 && player.wanted > 0) {
+        this.mesh.lookAt(playerGroup.position.x, this.mesh.position.y, playerGroup.position.z);
+        if (dist > 4) { this.mesh.translateZ(2.8 * dt); this._moving = true; }
+        this.timer += dt;
+        if (this.timer > 1.8) {
+          player.health -= (this.type==='swat' ? 14 : 5);
+          this.timer = 0;
+        }
+      } else {
+        this._wander(dt);
+      }
+    } else if (this.type === 'medic' || this.type === 'firefighter') {
+      if (this.target && this.target.body) {
+        const dist = this.mesh.position.distanceTo(this.target.body);
+        this.mesh.lookAt(this.target.body.x, this.mesh.position.y, this.target.body.z);
+        if (dist > 2) {
+          this.mesh.translateZ(3.5 * dt); this._moving = true;
+        } else {
+          if (this.target.mesh) this.target.mesh.visible = false;
+          this.state = 'done'; this.target = null;
+          setTimeout(() => { scene.remove(this.mesh); }, 2000);
+        }
+      }
+    } else {
+      if (player.wanted > 0 && this.mesh.position.distanceTo(playerGroup.position) < 22) {
+        this.mesh.lookAt(playerGroup.position.x, this.mesh.position.y, playerGroup.position.z);
+        this.mesh.rotation.y += Math.PI;
+        this.mesh.translateZ(3.5 * dt); this._moving = true;
+      } else {
+        this._wander(dt);
+      }
+    }
+
+    // ── WALKING ANIMATION ────────────────────────────────────────────────────
+    if (this.mesh.leftLeg) {
+      if (this._moving) this.walkCycle += dt * 4.8;
+      // Smoothly return to neutral when standing
+      const targetSwing = this._moving ? Math.sin(this.walkCycle) * 0.44 : 0;
+      const lrx = this.mesh.leftLeg.rotation.x;
+      this.mesh.leftLeg.rotation.x  += (targetSwing - lrx) * 12 * dt;
+      this.mesh.rightLeg.rotation.x += (-targetSwing - this.mesh.rightLeg.rotation.x) * 12 * dt;
+      this.mesh.leftArm.rotation.x  += (-targetSwing * 0.5 - this.mesh.leftArm.rotation.x) * 10 * dt;
+      this.mesh.rightArm.rotation.x += (targetSwing * 0.5 - this.mesh.rightArm.rotation.x) * 10 * dt;
+    }
+  }
+
+  _wander(dt) {
+    // Police/SWAT patrol between real road intersections
+    if ((this.type === 'police' || this.type === 'swat') && roadIntersections.length > 0) {
+      if (!this.patrolTarget || this.mesh.position.distanceTo(this.patrolTarget) < 3.5) {
+        this.patrolTarget = roadIntersections[Math.floor(Math.random() * roadIntersections.length)];
+      }
+      this.mesh.lookAt(this.patrolTarget.x, this.mesh.position.y, this.patrolTarget.z);
+      const move = new THREE.Vector3(0,0,1)
+        .applyAxisAngle(new THREE.Vector3(0,1,0), this.mesh.rotation.y)
+        .multiplyScalar(1.9 * dt);
+      this.mesh.position.add(move);
+      this._moving = true;
+      return;
+    }
+    // Civilians: random wander on sidewalks/roads
+    this.timer -= dt;
+    if (this.timer <= 0) {
+      this.mesh.rotation.y = Math.random() * Math.PI * 2;
+      this.timer = 2 + Math.random() * 4;
+    }
+    const move = new THREE.Vector3(0,0,1)
+      .applyAxisAngle(new THREE.Vector3(0,1,0), this.mesh.rotation.y)
+      .multiplyScalar(1.4 * dt);
+    const np = this.mesh.position.clone().add(move);
+    if (!isInsideBuilding(np)) { this.mesh.position.copy(np); this._moving = true; }
+  }
+
+  die() {
+    this.health = 0;
+    this.mesh.rotation.x = -Math.PI/2;
+    this.mesh.position.y = 0.15;
+    deadBodies.push({ body: this.mesh.position.clone(), mesh: this.mesh });
+  }
+}
+
+// ── CAR CLASS ────────────────────────────────────────────────────────────────
+class Car {
+  constructor(pos, type) {
+    this.type = type;
+    this.health = 200;
+    this.speed = 0;
+    this.steerAngle = 0;
+    this.engineForce = 0;
+    this.brakeForce = 0;
+    this.occupied = true;
+    this.stuckTimer = 0;
+    this.sirenTime = 0;
+
+    this.mesh = new THREE.Group();
+
+    let modelClone;
+    this.isMilitary = false;
+    this.hotwireDuration = 3.5;
+    switch (type) {
+      case 'player':       modelClone = models.playerCar.clone(); this.label = 'Muscle Car';        break;
+      case 'police':       modelClone = models.policeCar.clone(); this.label = 'Police Car';         break;
+      case 'ambulance':    modelClone = models.ambulance.clone(); this.label = 'Ambulance';           break;
+      case 'firetruck':    modelClone = models.firetruck.clone(); this.label = 'Firetruck';           break;
+      case 'prisonbus':
+        modelClone = models.prisonBus ? models.prisonBus.clone() : fallbackPrisonBus();
+        this.label='Prison Bus'; this.health=500; break;
+      case 'tank':
+        modelClone = models.tank ? models.tank.clone() : fallbackTank();
+        this.label='KV-2 Tank'; this.isMilitary=true; this.hotwireDuration=4.0;
+        this.health=1800; break;
+      case 'jet':
+        modelClone = createJetMesh(); this.label='Fighter Jet';
+        this.isMilitary=true; this.hotwireDuration=3.5; this.health=600; break;
+      case 'helicopter':
+        modelClone = createHelicopterMesh(); this.label='Attack Helicopter';
+        this.isMilitary=true; this.hotwireDuration=3.0; this.health=800; break;
+      case 'armoredtruck':
+        modelClone = createArmoredTruckMesh(); this.label='Armored Truck';
+        this.isMilitary=true; this.hotwireDuration=2.5; this.health=900; break;
+      default:             modelClone = randomTrafficClone();     this.label = 'Car';               break;
+    }
+    this.mesh.add(modelClone);
+
+    // Prison bus beacon light
+    if (type === 'prisonbus') {
+      this.sirenL = new THREE.PointLight(0xffaa00, 0, 10);
+      this.sirenR = new THREE.PointLight(0x888800, 0, 10);
+      this.sirenL.position.set(0, 2.5, 0);
+      this.sirenR.position.set(0, 2.5, 0);
+      this.mesh.add(this.sirenL, this.sirenR);
+    }
+    // Siren lights for emergency vehicles
+    if (type === 'police' || type === 'ambulance' || type === 'firetruck') {
+      const col1 = type==='police' ? 0x0044ff : type==='ambulance' ? 0xff0000 : 0xff6600;
+      const col2 = type==='police' ? 0xff2200 : type==='ambulance' ? 0x4444ff : 0xff2200;
+      this.sirenL = new THREE.PointLight(col1, 0, 8);
+      this.sirenR = new THREE.PointLight(col2, 0, 8);
+      this.sirenL.position.set(-0.6, 1.6, 0.5);
+      this.sirenR.position.set( 0.6, 1.6, 0.5);
+      this.mesh.add(this.sirenL, this.sirenR);
+    }
+
+    this.mesh.position.copy(pos);
+    const navStart = roadIntersections.length > 0 ? roadIntersections : intersections;
+    this.targetNode = navStart[Math.floor(Math.random()*navStart.length)];
+    scene.add(this.mesh);
+  }
+
+  update(dt) {
+    // Siren flash
+    if (this.sirenL) {
+      this.sirenTime += dt;
+      const flash = Math.sin(this.sirenTime * 8) > 0;
+      this.sirenL.intensity = flash ? 2.5 : 0;
+      this.sirenR.intensity = flash ? 0 : 2.5;
+    }
+
+    let targetSteer = 0;
+
+    // ── PLAYER CONTROLLED ───────────────────────────────────────────────────
+    if (player.vehicle === this) {
+      let throttle = 0;
+      if (keyState['w']) throttle = 1;
+      if (keyState['s']) throttle = -0.5;
+      let steerIn = 0;
+      if (keyState['a']) steerIn =  1;
+      if (keyState['d']) steerIn = -1;
+      this.brakeForce  = keyState[' '] ? 2600 :
+        (throttle < 0 && this.speed > 1 ? 1200 :
+        (throttle === 0 && Math.abs(this.speed) > 0.5 ? 520 : 0));
+      targetSteer      = steerIn * 32 * (Math.min(Math.abs(this.speed)/28, 1) + 0.2);
+      this.engineForce = throttle > 0 ? 3200 : (throttle < 0 ? -1600 : 0);
+
+    // ── POLICE / SWAT PURSUIT ───────────────────────────────────────────────
+    } else if ((this.type === 'police' || this.type === 'swat') && player.wanted > 0 && this.occupied) {
+      const target = player.inVehicle ? player.vehicle.mesh.position : playerGroup.position;
+      const dist = this.mesh.position.distanceTo(target);
+      if (dist < 12 && !player.inVehicle) {
+        this.brakeForce = 60; this.engineForce = 0;
+        if (this.speed < 1) {
+          this.occupied = false;
+          allPeds.push(new Pedestrian(this.mesh.position.clone().add(new THREE.Vector3(2,0,0)), this.type));
+          allPeds.push(new Pedestrian(this.mesh.position.clone().add(new THREE.Vector3(-2,0,0)), this.type));
+        }
+      } else {
+        const dir = new THREE.Vector3().subVectors(target, this.mesh.position).normalize();
+        let diff = Math.atan2(dir.x, dir.z) - this.mesh.rotation.y;
+        while (diff >  Math.PI) diff -= Math.PI*2;
+        while (diff < -Math.PI) diff += Math.PI*2;
+        targetSteer = Math.sign(diff)*34;
+        this.engineForce = this.type==='swat' ? 2800 : 2400;
+        this.brakeForce  = 0;
+        if (Math.abs(this.speed) < 1.5 && this.engineForce > 0) {
+          this.stuckTimer += dt;
+          if (this.stuckTimer > 1.5) { this.engineForce = -2200; targetSteer *= -1; }
+        } else { this.stuckTimer = 0; }
+      }
+
+    // ── AMBULANCE AI ────────────────────────────────────────────────────────
+    } else if (this.type === 'ambulance' && this.occupied) {
+      if (deadBodies.length > 0) {
+        const target = deadBodies[0].body;
+        const dist = this.mesh.position.distanceTo(target);
+        if (dist < 8) {
+          this.brakeForce = 60; this.engineForce = 0;
+          if (this.speed < 1) {
+            this.occupied = false;
+            const medic = new Pedestrian(this.mesh.position.clone().add(new THREE.Vector3(2,0,0)), 'medic');
+            medic.target = deadBodies[0];
+            allPeds.push(medic);
+            deadBodies.shift();
+            activeAmbulance = null;
+          }
+        } else {
+          const dir = new THREE.Vector3().subVectors(target, this.mesh.position).normalize();
+          let diff = Math.atan2(dir.x,dir.z) - this.mesh.rotation.y;
+          while (diff >  Math.PI) diff -= Math.PI*2;
+          while (diff < -Math.PI) diff += Math.PI*2;
+          targetSteer = Math.sign(diff)*32; this.engineForce = 1900; this.brakeForce = 0;
+        }
+      } else {
+        this.engineForce = 0; this.brakeForce = 12;
+      }
+
+    // ── FIRETRUCK AI ────────────────────────────────────────────────────────
+    } else if (this.type === 'firetruck' && this.occupied) {
+      if (deadBodies.length > 0) {
+        const target = deadBodies[0].body;
+        const dist = this.mesh.position.distanceTo(target);
+        if (dist < 10) {
+          this.brakeForce = 60; this.engineForce = 0;
+          if (this.speed < 1) {
+            this.occupied = false;
+            const ff = new Pedestrian(this.mesh.position.clone().add(new THREE.Vector3(2.5,0,0)), 'firefighter');
+            ff.target = deadBodies[0];
+            allPeds.push(ff);
+            const ff2 = new Pedestrian(this.mesh.position.clone().add(new THREE.Vector3(-2.5,0,0)), 'firefighter');
+            ff2.target = deadBodies[0];
+            allPeds.push(ff2);
+            deadBodies.shift();
+            activeFiretruck = null;
+          }
+        } else {
+          const dir = new THREE.Vector3().subVectors(target, this.mesh.position).normalize();
+          let diff = Math.atan2(dir.x,dir.z) - this.mesh.rotation.y;
+          while (diff >  Math.PI) diff -= Math.PI*2;
+          while (diff < -Math.PI) diff += Math.PI*2;
+          targetSteer = Math.sign(diff)*30; this.engineForce = 1700; this.brakeForce = 0;
+        }
+      } else {
+        this.engineForce = 0; this.brakeForce = 10;
+      }
+
+    // ── CIVILIAN TRAFFIC AI ─────────────────────────────────────────────────
+    } else if (this.type === 'traffic') {
+      const navNodes = roadIntersections.length > 0 ? roadIntersections : intersections;
+      if (!this.targetNode) this.targetNode = navNodes[Math.floor(Math.random()*navNodes.length)];
+      if (this.targetNode) {
+        const dist = this.mesh.position.distanceTo(this.targetNode);
+        if (dist < 7) {
+          // Pick adjacent road intersection (prefer straight/turn, not U-turn)
+          const rx = this.targetNode.x, rz = this.targetNode.z;
+          const candidates = navNodes.filter(n =>
+            (Math.abs(n.x - rx) < 1 && Math.abs(n.z - rz) > 5) ||
+            (Math.abs(n.z - rz) < 1 && Math.abs(n.x - rx) > 5)
+          );
+          this.targetNode = candidates.length > 0
+            ? candidates[Math.floor(Math.random()*candidates.length)]
+            : navNodes[Math.floor(Math.random()*navNodes.length)];
+        }
+        const dir = new THREE.Vector3().subVectors(this.targetNode, this.mesh.position).normalize();
+        let diff = Math.atan2(dir.x,dir.z) - this.mesh.rotation.y;
+        while (diff >  Math.PI) diff -= Math.PI*2;
+        while (diff < -Math.PI) diff += Math.PI*2;
+        // Proportional steering — less overcorrection far from target
+        targetSteer = Math.max(-30, Math.min(30, diff * 55));
+        this.engineForce = 1100; this.brakeForce = 0;
+        // Slow near sharp turns
+        if (Math.abs(diff) > 0.6) { this.engineForce = 600; }
+        // Yield to player on foot
+        if (this.mesh.position.distanceTo(playerGroup.position) < 10 && !player.inVehicle) {
+          this.brakeForce = 30; this.engineForce = 0;
+        }
+      }
+    } else if (this.type === 'prisonbus') {
+      // Prison bus AI — drives to arrest position then back to prison
+      let busTarget = null;
+      if (prisonState === 'waiting') busTarget = arrestedPos;
+      else if (prisonState === 'transit') busTarget = PRISON_POS;
+      if (busTarget) {
+        const dist = this.mesh.position.distanceTo(busTarget);
+        if (dist < 6) {
+          this.brakeForce = 40; this.engineForce = 0;
+          if (Math.abs(this.speed) < 0.8) {
+            if (prisonState === 'waiting') {
+              prisonState = 'transit';
+            } else if (prisonState === 'transit') {
+              prisonState = 'prison';
+              prisonTimer = 0;
+            }
+          }
+        } else {
+          const dir2 = new THREE.Vector3().subVectors(busTarget, this.mesh.position).normalize();
+          let diff2 = Math.atan2(dir2.x,dir2.z) - this.mesh.rotation.y;
+          while(diff2>Math.PI) diff2-=Math.PI*2;
+          while(diff2<-Math.PI) diff2+=Math.PI*2;
+          targetSteer = Math.sign(diff2)*30;
+          this.engineForce = 1600; this.brakeForce = 0;
+        }
+      } else {
+        this.engineForce = 0; this.brakeForce = 20;
+      }
+    } else if (this.type === 'player') {
+      // Player's car sits parked until the player gets in
+      this.engineForce = 0; this.brakeForce = 50;
+    }
+
+    // ── PHYSICS ─────────────────────────────────────────────────────────────
+    this.steerAngle += (targetSteer - this.steerAngle) * 5.5 * dt;
+    const drag = 0.45 * this.speed * Math.abs(this.speed);
+    const acc  = (this.engineForce - this.brakeForce * Math.sign(this.speed) - drag) / 1350;
+    this.speed += acc * dt;
+    if (Math.abs(this.speed) < 0.25 && this.engineForce === 0) this.speed = 0;
+    this.speed = Math.max(-15, Math.min(this.speed, 40));
+
+    const wheelBase = 2.8;
+    const turnRadius = this.steerAngle !== 0
+      ? wheelBase / Math.tan(THREE.MathUtils.degToRad(Math.max(-45,Math.min(45,this.steerAngle))))
+      : 1e6;
+    this.mesh.rotation.y += (this.speed / turnRadius) * dt;
+
+    const fwd = new THREE.Vector3(0,0,1).applyAxisAngle(new THREE.Vector3(0,1,0), this.mesh.rotation.y);
+    const newPos = this.mesh.position.clone().add(fwd.multiplyScalar(this.speed * dt));
+    if (isInsideBuilding(newPos)) {
+      this.speed *= -0.3;
+    } else {
+      this.mesh.position.copy(newPos);
+    }
+    this.mesh.position.y = 0; // Keep on ground
+  }
+}
+
+// ── FALLBACK PRISON BUS ───────────────────────────────────────────────────────
+function fallbackPrisonBus() {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({color:0x336622, roughness:0.75});
+  const body = new THREE.Mesh(new THREE.BoxGeometry(2.6,2.4,9.5), mat);
+  body.position.y=1.2; body.castShadow=true; g.add(body);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(2.4,0.3,9.2), new THREE.MeshStandardMaterial({color:0x224411}));
+  roof.position.y=2.55; g.add(roof);
+  [[0.8,2,0],[0.8,2,3],[0.8,2,-3]].forEach(([x,y,z])=>{
+    const w=new THREE.Mesh(new THREE.BoxGeometry(0.06,0.7,0.8),new THREE.MeshStandardMaterial({color:0x88aacc,transparent:true,opacity:0.5}));
+    w.position.set(1.31,y,z); g.add(w);
+    const w2=w.clone(); w2.position.set(-1.31,y,z); g.add(w2);
+  });
+  [[-1.1,0.5,3.5],[1.1,0.5,3.5],[-1.1,0.5,-3.5],[1.1,0.5,-3.5]].forEach(([x,y,z])=>{
+    const wh=new THREE.Mesh(new THREE.CylinderGeometry(0.48,0.48,0.3,10),new THREE.MeshStandardMaterial({color:0x111}));
+    wh.rotation.z=Math.PI/2; wh.position.set(x,y,z); wh.castShadow=true; g.add(wh);
+  });
+  return g;
+}
+
+// ── MILITARY MESH BUILDERS ────────────────────────────────────────────────────
+function fallbackTank() {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({color:0x3a5a30,roughness:0.8,metalness:0.1});
+  const hull=new THREE.Mesh(new THREE.BoxGeometry(3.2,1.2,6.5),mat); hull.position.y=0.6; hull.castShadow=true; g.add(hull);
+  const turret=new THREE.Mesh(new THREE.BoxGeometry(2.2,1.0,2.4),mat); turret.position.set(0,1.5,0.3); g.add(turret);
+  const cannon=new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.12,4.5,8),new THREE.MeshStandardMaterial({color:0x222222,metalness:0.6}));
+  cannon.rotation.x=Math.PI/2; cannon.position.set(0,1.6,2.8); g.add(cannon);
+  [-1.7,1.7].forEach(x=>{ const t=new THREE.Mesh(new THREE.BoxGeometry(0.55,0.8,6.5),new THREE.MeshStandardMaterial({color:0x111111,roughness:0.95})); t.position.set(x,0.4,0); g.add(t); });
+  return g;
+}
+
+function createJetMesh() {
+  const g=new THREE.Group();
+  const mat=new THREE.MeshStandardMaterial({color:0x4a6741,roughness:0.45,metalness:0.55});
+  const dark=new THREE.MeshStandardMaterial({color:0x222222,roughness:0.4,metalness:0.7});
+  const fuse=new THREE.Mesh(new THREE.BoxGeometry(1.3,1.1,10),mat); fuse.position.y=0.55; fuse.castShadow=true; g.add(fuse);
+  const nose=new THREE.Mesh(new THREE.ConeGeometry(0.55,2.5,8),mat); nose.rotation.x=Math.PI/2; nose.position.set(0,0.55,6.25); g.add(nose);
+  const canopy=new THREE.Mesh(new THREE.BoxGeometry(0.85,0.6,2.2),new THREE.MeshStandardMaterial({color:0x334466,transparent:true,opacity:0.6,metalness:0.3}));
+  canopy.position.set(0,1.2,2); g.add(canopy);
+  // Swept wings via triangle geometry
+  [-1,1].forEach(side=>{
+    const wg=new THREE.BufferGeometry();
+    const v=new Float32Array([0,0,1.5, side*7,0,-1.5, 0,0,-2]);
+    wg.setAttribute('position',new THREE.BufferAttribute(v,3)); wg.computeVertexNormals();
+    const wing=new THREE.Mesh(wg,mat); wing.position.set(0,0.5,0); wing.castShadow=true; g.add(wing);
+  });
+  const tailH=new THREE.Mesh(new THREE.BoxGeometry(4.5,0.12,1.8),mat); tailH.position.set(0,0.55,-4.5); g.add(tailH);
+  const tailV=new THREE.Mesh(new THREE.BoxGeometry(0.12,1.5,1.8),mat); tailV.position.set(0,1.2,-4.5); g.add(tailV);
+  [-0.45,0.45].forEach(x=>{ const e=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.28,0.6,8),dark); e.rotation.x=Math.PI/2; e.position.set(x,0.35,-5.3); g.add(e); });
+  [-2.6,2.6].forEach(x=>{ const m=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,1.1,6),new THREE.MeshStandardMaterial({color:0xcccccc,metalness:0.5})); m.rotation.x=Math.PI/2; m.position.set(x,0.28,-0.4); g.add(m); });
+  return g;
+}
+
+function createHelicopterMesh() {
+  const g=new THREE.Group();
+  const mat=new THREE.MeshStandardMaterial({color:0x2d3a24,roughness:0.65,metalness:0.15});
+  const dark=new THREE.MeshStandardMaterial({color:0x1a1a1a,roughness:0.5,metalness:0.4});
+  const body=new THREE.Mesh(new THREE.BoxGeometry(2.4,1.6,6.5),mat); body.position.y=1.5; body.castShadow=true; g.add(body);
+  const nose=new THREE.Mesh(new THREE.BoxGeometry(1.8,1.2,1.8),new THREE.MeshStandardMaterial({color:0x1e2b1a})); nose.position.set(0,1.4,4.1); g.add(nose);
+  const glass=new THREE.Mesh(new THREE.BoxGeometry(1.7,1.0,1.6),new THREE.MeshStandardMaterial({color:0x4466aa,transparent:true,opacity:0.5})); glass.position.set(0,1.65,3.3); g.add(glass);
+  const boom=new THREE.Mesh(new THREE.BoxGeometry(0.7,0.65,6),mat); boom.position.set(0,1.8,-6.25); g.add(boom);
+  const tf=new THREE.Mesh(new THREE.BoxGeometry(0.15,1.2,1.4),mat); tf.position.set(0,2.4,-9); g.add(tf);
+  // Main rotor hub + 4 blades
+  const hub=new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.2,0.3,8),dark); hub.position.set(0,3.4,0); g.add(hub);
+  [0,Math.PI/2,Math.PI,Math.PI*3/2].forEach(a=>{
+    const bl=new THREE.Mesh(new THREE.BoxGeometry(0.3,0.06,5.5),dark);
+    bl.position.set(Math.sin(a)*2.75,3.42,Math.cos(a)*2.75); bl.rotation.y=a; g.add(bl);
+  });
+  const disc=new THREE.Mesh(new THREE.CylinderGeometry(5.5,5.5,0.04,16),new THREE.MeshStandardMaterial({color:0x222222,transparent:true,opacity:0.2})); disc.position.set(0,3.4,0); g.add(disc);
+  // Tail rotor
+  const trb=new THREE.Mesh(new THREE.BoxGeometry(0.06,2.2,0.2),dark); trb.position.set(-0.4,2.4,-9.1); g.add(trb);
+  // Skids
+  [-1.0,1.0].forEach(x=>{ const s=new THREE.Mesh(new THREE.BoxGeometry(0.12,0.08,5.5),dark); s.position.set(x,0.4,0); g.add(s); [-2,2].forEach(z=>{ const st=new THREE.Mesh(new THREE.BoxGeometry(0.1,0.9,0.1),dark); st.position.set(x,0.85,z); g.add(st); }); });
+  const cg=new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.1,1.5,6),dark); cg.rotation.x=Math.PI/2; cg.position.set(0,1.0,5.0); g.add(cg);
+  [-1.3,1.3].forEach(x=>{ const pod=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.4,1.8),new THREE.MeshStandardMaterial({color:0x3a3a3a})); pod.position.set(x,1.2,1.5); g.add(pod); });
+  return g;
+}
+
+function createArmoredTruckMesh() {
+  const g=new THREE.Group();
+  const mat=new THREE.MeshStandardMaterial({color:0x3a4a2a,roughness:0.75,metalness:0.1});
+  const dark=new THREE.MeshStandardMaterial({color:0x0a0a0a,roughness:0.95});
+  const hull=new THREE.Mesh(new THREE.BoxGeometry(2.8,2.2,6.5),mat); hull.position.y=1.1; hull.castShadow=true; g.add(hull);
+  const cabRoof=new THREE.Mesh(new THREE.BoxGeometry(2.6,0.5,2.8),mat); cabRoof.position.set(0,2.35,2.2); g.add(cabRoof);
+  const ws=new THREE.Mesh(new THREE.BoxGeometry(2.2,0.7,0.12),new THREE.MeshStandardMaterial({color:0x334455,transparent:true,opacity:0.55})); ws.position.set(0,1.9,3.3); g.add(ws);
+  // Bolt-on armor panels
+  [[-1.05,1.1,0],[1.05,1.1,0]].forEach(([x,y,z])=>{ const p=new THREE.Mesh(new THREE.BoxGeometry(0.12,1.6,5.5),new THREE.MeshStandardMaterial({color:0x2a3a1a,metalness:0.2})); p.position.set(x,y,z); g.add(p); });
+  // Gun mount
+  const mount=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.35,0.5),dark); mount.position.set(0,2.5,0); g.add(mount);
+  const mGun=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,1.4,6),dark); mGun.rotation.x=Math.PI/2; mGun.position.set(0,2.7,0.7); g.add(mGun);
+  // 6 wheels
+  const wm=new THREE.MeshStandardMaterial({color:0x0a0a0a,roughness:0.95});
+  const rm=new THREE.MeshStandardMaterial({color:0x333322,metalness:0.3});
+  [[-1.5,0.6,2.2],[1.5,0.6,2.2],[-1.5,0.6,0],[1.5,0.6,0],[-1.5,0.6,-2.2],[1.5,0.6,-2.2]].forEach(([x,y,z])=>{
+    const wh=new THREE.Mesh(new THREE.CylinderGeometry(0.6,0.6,0.45,12),wm); wh.rotation.z=Math.PI/2; wh.position.set(x,y,z); wh.castShadow=true; g.add(wh);
+    const rim=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.3,0.5,6),rm); rim.rotation.z=Math.PI/2; rim.position.set(x,y,z); g.add(rim);
+  });
+  return g;
+}
+
+// ── MILITARY BASE BUILDER ─────────────────────────────────────────────────────
+function buildMilitaryBase() {
+  const steelMat  = new THREE.MeshStandardMaterial({color:0x445533,roughness:0.5,metalness:0.4});
+  const fenceMat  = new THREE.MeshStandardMaterial({color:0x667744,transparent:true,opacity:0.35,side:THREE.DoubleSide});
+  const darkMat   = new THREE.MeshStandardMaterial({color:0x1a2218,roughness:0.85});
+  const shedMat   = new THREE.MeshStandardMaterial({color:0x4a5a40,roughness:0.8});
+  const concMat   = new THREE.MeshStandardMaterial({color:0x888880,roughness:0.9});
+  const milGreen  = new THREE.MeshStandardMaterial({color:0x556655,roughness:0.7});
+
+  // ── BASE GROUND ──────────────────────────────────────────────────────────
+  const baseGnd=new THREE.Mesh(new THREE.PlaneGeometry(133,176),new THREE.MeshStandardMaterial({color:0x4a4a38,roughness:0.95}));
+  baseGnd.rotation.x=-Math.PI/2; baseGnd.position.set(238.5,0.01,0); scene.add(baseGnd);
+
+  // Motor pool pad
+  const mpPad=new THREE.Mesh(new THREE.PlaneGeometry(44,150),new THREE.MeshStandardMaterial({color:0x5a5a50,roughness:0.9}));
+  mpPad.rotation.x=-Math.PI/2; mpPad.position.set(193,0.02,0); scene.add(mpPad);
+
+  // Runway
+  const rwMat=new THREE.MeshStandardMaterial({color:0x252525,roughness:0.85});
+  const rw=new THREE.Mesh(new THREE.PlaneGeometry(44,52),rwMat); rw.rotation.x=-Math.PI/2; rw.position.set(283,0.02,0); scene.add(rw);
+  // Runway center dashes
+  const wMat=new THREE.MeshStandardMaterial({color:0xffffff});
+  for(let z=-22;z<22;z+=5){ const d=new THREE.Mesh(new THREE.PlaneGeometry(0.8,3),wMat); d.rotation.x=-Math.PI/2; d.position.set(283,0.03,z); scene.add(d); }
+  // Threshold bars
+  [-4,-2,0,2,4].forEach(oz=>{ const t1=new THREE.Mesh(new THREE.PlaneGeometry(0.7,6),wMat); t1.rotation.x=-Math.PI/2; t1.position.set(262,0.03,oz*3); scene.add(t1); const t2=t1.clone(); t2.position.set(304,0.03,oz*3); scene.add(t2); });
+
+  // ── PERIMETER FENCE COLLISION ─────────────────────────────────────────────
+  buildings.push({min:new THREE.Vector3(170,-10,-90), max:new THREE.Vector3(174,10,-14)});
+  buildings.push({min:new THREE.Vector3(170,-10, 14), max:new THREE.Vector3(174,10, 90)});
+  buildings.push({min:new THREE.Vector3(303,-10,-90), max:new THREE.Vector3(307,10, 90)});
+  buildings.push({min:new THREE.Vector3(170,-10,-90), max:new THREE.Vector3(307,10,-86)});
+  buildings.push({min:new THREE.Vector3(170,-10, 86), max:new THREE.Vector3(307,10, 90)});
+
+  // ── VISUAL FENCE ──────────────────────────────────────────────────────────
+  function fenceLine(x1,z1,x2,z2) {
+    const dx=x2-x1,dz=z2-z1, len=Math.sqrt(dx*dx+dz*dz), ang=Math.atan2(dx,dz);
+    const n=Math.floor(len/4.5);
+    for(let i=0;i<=n;i++){
+      const t=i/n;
+      const p=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,5,6),steelMat);
+      p.position.set(x1+dx*t,2.5,z1+dz*t); scene.add(p);
+    }
+    [1.0,2.5,4.0].forEach(ry=>{
+      const r=new THREE.Mesh(new THREE.BoxGeometry(0.07,0.07,len),steelMat);
+      r.rotation.y=ang; r.position.set((x1+x2)/2,ry,(z1+z2)/2); scene.add(r);
+    });
+    const fill=new THREE.Mesh(new THREE.PlaneGeometry(len,4.2),fenceMat);
+    fill.rotation.y=ang; fill.position.set((x1+x2)/2,2.1,(z1+z2)/2); scene.add(fill);
+  }
+  fenceLine(172,-88,172,-16);
+  fenceLine(172, 16,172,  88);
+  fenceLine(172,-88,305,-88);
+  fenceLine(172, 88,305,  88);
+  fenceLine(305,-88,305,  88);
+
+  // Gate barriers
+  const barMat=new THREE.MeshStandardMaterial({color:0xff2200,metalness:0.3});
+  [[172,1.5,-8],[172,1.5,8]].forEach(([x,y,z])=>{
+    const bar=new THREE.Mesh(new THREE.BoxGeometry(0.12,0.22,12),barMat); bar.position.set(x,y,z); scene.add(bar);
+  });
+  [[-15,172],[15,172]].forEach(([z,x])=>{
+    const gp=new THREE.Mesh(new THREE.BoxGeometry(0.45,5,0.45),steelMat); gp.position.set(x,2.5,z); scene.add(gp);
+  });
+
+  // ── GUARD TOWERS ──────────────────────────────────────────────────────────
+  function buildTower(tx,tz) {
+    // Legs
+    [[-1.2,-1.2],[1.2,-1.2],[-1.2,1.2],[1.2,1.2]].forEach(([ox,oz])=>{
+      const leg=new THREE.Mesh(new THREE.BoxGeometry(0.22,8.5,0.22),steelMat); leg.position.set(tx+ox,4.25,tz+oz); leg.castShadow=true; scene.add(leg);
+    });
+    // Platform floor
+    const plat=new THREE.Mesh(new THREE.BoxGeometry(4.2,0.25,4.2),darkMat); plat.position.set(tx,8.6,tz); scene.add(plat);
+    // Railings
+    [[0,-1.9,3.8,0.18],[0,1.9,3.8,0.18],[-1.9,0,0.18,3.8],[1.9,0,0.18,3.8]].forEach(([ox,oz,rw2,rd])=>{
+      const rail=new THREE.Mesh(new THREE.BoxGeometry(rw2,0.9,rd),steelMat); rail.position.set(tx+ox,9.05,tz+oz); scene.add(rail);
+    });
+    // Roof
+    const roof2=new THREE.Mesh(new THREE.BoxGeometry(4.6,0.2,4.6),darkMat); roof2.position.set(tx,10.5,tz); scene.add(roof2);
+    // No SpotLight per tower — removed 8 expensive lights (huge perf gain)
+    // Guard figure
+    const guard=createHuman('swat'); guard.position.set(tx,8.65,tz); scene.add(guard);
+    guardPosts.push({pos:new THREE.Vector3(tx,9,tz), shootTimer:Math.random()*2, range:90});
+  }
+  // Corner + gate + mid towers
+  [[172,-88],[172,88],[305,-88],[305,88],[172,-20],[172,20],[238,-88],[238,88]].forEach(([tx,tz])=>buildTower(tx,tz));
+
+  // ── MOTOR POOL SHEDS ──────────────────────────────────────────────────────
+  [-55,55].forEach(sz=>{
+    // Back wall
+    const bk=new THREE.Mesh(new THREE.BoxGeometry(22,7,0.5),shedMat); bk.position.set(208,3.5,sz); scene.add(bk);
+    // Side walls
+    [-10.5,10.5].forEach(ox=>{ const sw=new THREE.Mesh(new THREE.BoxGeometry(0.5,7,16),shedMat); sw.position.set(208+ox,3.5,sz); scene.add(sw); });
+    // Roof
+    const rr=new THREE.Mesh(new THREE.BoxGeometry(22.5,0.4,16.5),new THREE.MeshStandardMaterial({color:0x3a4a30,roughness:0.85})); rr.position.set(208,7.2,sz); scene.add(rr);
+    // Interior light strip (emissive, no PointLight)
+    const ilg=new THREE.Mesh(new THREE.BoxGeometry(8,0.2,0.2),new THREE.MeshStandardMaterial({color:0xffeedd,emissive:0xffddaa,emissiveIntensity:1.0})); ilg.position.set(208,6.9,sz); scene.add(ilg);
+    buildings.push({min:new THREE.Vector3(197,0,sz-8.5), max:new THREE.Vector3(219.5,8,sz+8.5)});
+  });
+
+  // Fuel tanks
+  [[199,0,-74],[205,0,-74]].forEach(([fx,fy,fz])=>{
+    const ft=new THREE.Mesh(new THREE.CylinderGeometry(2,2,5,12),new THREE.MeshStandardMaterial({color:0x556644,metalness:0.3}));
+    ft.position.set(fx,2.5,fz); ft.castShadow=true; scene.add(ft);
+    buildings.push({min:new THREE.Vector3(fx-2.2,0,fz-2.2), max:new THREE.Vector3(fx+2.2,6,fz+2.2)});
+  });
+
+  // ── HANGARS ───────────────────────────────────────────────────────────────
+  function buildHangar(cx,cz) {
+    const hw=32,hd=26,hh=11;
+    const hMat=new THREE.MeshStandardMaterial({color:0x5a6a50,roughness:0.75});
+    const hrMat=new THREE.MeshStandardMaterial({color:0x4a5a40,roughness:0.8,metalness:0.08});
+    // Walls (back + sides, open front)
+    const bk=new THREE.Mesh(new THREE.BoxGeometry(hw,hh,0.6),hMat); bk.position.set(cx,hh/2,cz-hd/2); scene.add(bk);
+    [-hw/2,hw/2].forEach(ox=>{ const sw=new THREE.Mesh(new THREE.BoxGeometry(0.6,hh,hd),hMat); sw.position.set(cx+ox,hh/2,cz); scene.add(sw); });
+    // Top front header
+    const fh=new THREE.Mesh(new THREE.BoxGeometry(hw,3,0.6),hMat); fh.position.set(cx,hh-1.5,cz+hd/2); scene.add(fh);
+    // Roof
+    const rf=new THREE.Mesh(new THREE.BoxGeometry(hw+0.8,0.8,hd+0.8),hrMat); rf.position.set(cx,hh+0.4,cz); scene.add(rf);
+    // Interior light strip (emissive, no PointLight)
+    const ilg=new THREE.Mesh(new THREE.BoxGeometry(12,0.2,0.2),new THREE.MeshStandardMaterial({color:0xffeedd,emissive:0xffddaa,emissiveIntensity:1.0})); ilg.position.set(cx,hh-1,cz); scene.add(ilg);
+    // Collision (back + sides)
+    buildings.push({min:new THREE.Vector3(cx-hw/2-0.5,0,cz-hd/2-0.5), max:new THREE.Vector3(cx+hw/2+0.5,hh+2,cz-hd/2+0.8)});
+    buildings.push({min:new THREE.Vector3(cx-hw/2-0.5,0,cz-hd/2), max:new THREE.Vector3(cx-hw/2+0.8,hh+2,cz+hd/2+0.5)});
+    buildings.push({min:new THREE.Vector3(cx+hw/2-0.8,0,cz-hd/2), max:new THREE.Vector3(cx+hw/2+0.5,hh+2,cz+hd/2+0.5)});
+  }
+  buildHangar(248,-52);
+  buildHangar(248, 52);
+
+  // ── HQ BUILDING ───────────────────────────────────────────────────────────
+  const hq=new THREE.Mesh(new THREE.BoxGeometry(18,8,14),milGreen); hq.position.set(218,4,0); hq.castShadow=true; scene.add(hq);
+  const hqr=new THREE.Mesh(new THREE.BoxGeometry(18.4,0.5,14.4),darkMat); hqr.position.set(218,8.25,0); scene.add(hqr);
+  buildings.push({min:new THREE.Vector3(209,0,-7), max:new THREE.Vector3(227,9,7)});
+  // Flagpole
+  const fp=new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.08,10,6),steelMat); fp.position.set(222,9,0); scene.add(fp);
+  const flag=new THREE.Mesh(new THREE.PlaneGeometry(2.8,1.6),new THREE.MeshStandardMaterial({color:0x228822,side:THREE.DoubleSide})); flag.position.set(223.4,14,0); scene.add(flag);
+
+  // Concrete barricades near gate
+  const cbMat=new THREE.MeshStandardMaterial({color:0x888880,roughness:0.9});
+  [[-32,-16],[32,-16],[-32,-22],[32,-22]].forEach(([bz,boff])=>{
+    const bl=new THREE.Mesh(new THREE.BoxGeometry(0.6,1.3,2.2),cbMat); bl.position.set(178+boff*0,0.65,bz); bl.castShadow=true; scene.add(bl);
+  });
+
+  // Control tower
+  const ct=new THREE.Mesh(new THREE.CylinderGeometry(2.5,3,14,10),concMat); ct.position.set(300,7,-68); scene.add(ct);
+  const ctTop=new THREE.Mesh(new THREE.CylinderGeometry(3.6,2.5,3,10),new THREE.MeshStandardMaterial({color:0x88aabb,transparent:true,opacity:0.6,metalness:0.2})); ctTop.position.set(300,15,-68); scene.add(ctTop);
+  buildings.push({min:new THREE.Vector3(297,0,-71), max:new THREE.Vector3(303,16,-65)});
+
+  // Floodlight poles — visual only, no PointLights
+  [[265,-26],[265,26],[285,-26],[285,26],[305,-26],[305,26]].forEach(([fx,fz])=>{
+    const fl=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.09,5,6),steelMat); fl.position.set(fx,2.5,fz); scene.add(fl);
+    const fh=new THREE.Mesh(new THREE.BoxGeometry(0.4,0.15,0.4),new THREE.MeshStandardMaterial({color:0xffee88,emissive:0xffcc44,emissiveIntensity:0.5})); fh.position.set(fx,5.1,fz); scene.add(fh);
+  });
+
+  // ── SPAWN MILITARY VEHICLES ───────────────────────────────────────────────
+  // Tank — center of motor pool, facing the gate (most tempting grab)
+  const tankV=new Car(new THREE.Vector3(200,0,0),'tank');
+  tankV.mesh.rotation.y=-Math.PI/2;
+  allCars.push(tankV);
+
+  // Armored trucks flanking the tank
+  const atr1=new Car(new THREE.Vector3(193,0,-38),'armoredtruck');
+  atr1.mesh.rotation.y=Math.PI; allCars.push(atr1);
+  const atr2=new Car(new THREE.Vector3(193,0,38),'armoredtruck');
+  atr2.mesh.rotation.y=Math.PI; allCars.push(atr2);
+
+  // Helicopters deep inside hangars — player MUST enter on foot
+  const heli1=new Car(new THREE.Vector3(248,0,-52),'helicopter');
+  allCars.push(heli1);
+  const heli2=new Car(new THREE.Vector3(248,0,52),'helicopter');
+  allCars.push(heli2);
+
+  // Jets on runway — exposed wide-open space, easy to snipe
+  [-26,26].forEach(oz=>{
+    [270,282,294].forEach(jx=>{
+      const jet=new Car(new THREE.Vector3(jx,0,oz),'jet');
+      jet.mesh.rotation.y = oz<0 ? Math.PI/2 : -Math.PI/2;
+      allCars.push(jet);
+    });
+  });
+}
+
+// ── POLICE STATION & PRISON BUILDERS ─────────────────────────────────────────
+function buildPoliceStation() {
+  loader.load('models/police_station.glb', gltf => {
+    const m = gltf.scene;
+    const box = new THREE.Box3().setFromObject(m);
+    const sz  = new THREE.Vector3(); box.getSize(sz);
+    const scale = 18 / Math.max(sz.x, sz.z, sz.y);
+    m.scale.setScalar(scale);
+    m.position.copy(POLICE_STATION_POS);
+    // Sink to ground
+    const box2 = new THREE.Box3().setFromObject(m);
+    m.position.y -= box2.min.y;
+    m.traverse(c => { if(c.isMesh){ c.castShadow=true; c.receiveShadow=true; } });
+    scene.add(m);
+    // Collision box
+    const fs = new THREE.Vector3(); new THREE.Box3().setFromObject(m).getSize(fs);
+    buildings.push({
+      min: new THREE.Vector3(POLICE_STATION_POS.x - fs.x/2, 0, POLICE_STATION_POS.z - fs.z/2),
+      max: new THREE.Vector3(POLICE_STATION_POS.x + fs.x/2, fs.y, POLICE_STATION_POS.z + fs.z/2)
+    });
+    // Label sign
+    const signGeo = new THREE.BoxGeometry(6,1.2,0.2);
+    const signMat = new THREE.MeshStandardMaterial({color:0x112244});
+    const sign = new THREE.Mesh(signGeo, signMat);
+    sign.position.set(POLICE_STATION_POS.x, 4, POLICE_STATION_POS.z - fs.z/2 - 0.2);
+    scene.add(sign);
+  }, undefined, () => {
+    // Fallback — procedural police station box
+    const mat = new THREE.MeshStandardMaterial({color:0x334466, roughness:0.7});
+    const b = new THREE.Mesh(new THREE.BoxGeometry(16,8,14), mat);
+    b.position.copy(POLICE_STATION_POS); b.position.y=4;
+    b.castShadow=b.receiveShadow=true; scene.add(b);
+    buildings.push({min:new THREE.Vector3(POLICE_STATION_POS.x-8,0,POLICE_STATION_POS.z-7),max:new THREE.Vector3(POLICE_STATION_POS.x+8,9,POLICE_STATION_POS.z+7)});
+  });
+  // Parking lot pad
+  const padMat=new THREE.MeshStandardMaterial({color:0x2a2a2a,roughness:0.9});
+  const pad=new THREE.Mesh(new THREE.PlaneGeometry(22,24),padMat);
+  pad.rotation.x=-Math.PI/2; pad.position.set(POLICE_STATION_POS.x, 0.01, POLICE_STATION_POS.z+8);
+  scene.add(pad);
+  // Spawn 2 parked police cars outside
+  allCars.push(new Car(new THREE.Vector3(POLICE_STATION_POS.x-5, 0, POLICE_STATION_POS.z+12), 'police'));
+  allCars.push(new Car(new THREE.Vector3(POLICE_STATION_POS.x+5, 0, POLICE_STATION_POS.z+12), 'police'));
+}
+
+function buildPrison() {
+  loader.load('models/prison.glb', gltf => {
+    const m = gltf.scene;
+    const box = new THREE.Box3().setFromObject(m);
+    const sz  = new THREE.Vector3(); box.getSize(sz);
+    const scale = 28 / Math.max(sz.x, sz.z, sz.y);
+    m.scale.setScalar(scale);
+    m.position.copy(PRISON_POS);
+    const box2 = new THREE.Box3().setFromObject(m);
+    m.position.y -= box2.min.y;
+    m.traverse(c => { if(c.isMesh){ c.castShadow=true; c.receiveShadow=true; } });
+    scene.add(m);
+    const fs = new THREE.Vector3(); new THREE.Box3().setFromObject(m).getSize(fs);
+    buildings.push({
+      min: new THREE.Vector3(PRISON_POS.x - fs.x/2, 0, PRISON_POS.z - fs.z/2),
+      max: new THREE.Vector3(PRISON_POS.x + fs.x/2, fs.y, PRISON_POS.z + fs.z/2)
+    });
+  }, undefined, () => {
+    // Fallback — imposing grey prison block
+    const pMat = new THREE.MeshStandardMaterial({color:0x888888, roughness:0.9});
+    const pb = new THREE.Mesh(new THREE.BoxGeometry(30,12,24), pMat);
+    pb.position.copy(PRISON_POS); pb.position.y=6;
+    pb.castShadow=pb.receiveShadow=true; scene.add(pb);
+    buildings.push({min:new THREE.Vector3(PRISON_POS.x-15,0,PRISON_POS.z-12),max:new THREE.Vector3(PRISON_POS.x+15,13,PRISON_POS.z+12)});
+    // Perimeter wall
+    const wMat=new THREE.MeshStandardMaterial({color:0x999999,roughness:0.95});
+    [[0,-18,30,0.5],[0,18,30,0.5],[-16,0,0.5,36],[16,0,0.5,36]].forEach(([ox,oz,ww,wd])=>{
+      const w=new THREE.Mesh(new THREE.BoxGeometry(ww,4,wd),wMat); w.position.set(PRISON_POS.x+ox,2,PRISON_POS.z+oz); scene.add(w);
+    });
+  });
+  // Ground pad
+  const padMat=new THREE.MeshStandardMaterial({color:0x666666,roughness:0.95});
+  const pad=new THREE.Mesh(new THREE.PlaneGeometry(50,50),padMat);
+  pad.rotation.x=-Math.PI/2; pad.position.set(PRISON_POS.x,0.01,PRISON_POS.z); scene.add(pad);
+}
+
+// ── ARREST TRIGGER ────────────────────────────────────────────────────────────
+function triggerArrest() {
+  prisonState = 'busted';
+  prisonTimer = 0;
+  arrestedPos = (player.inVehicle ? player.vehicle.mesh.position : playerGroup.position).clone();
+  if (player.inVehicle) {
+    player.vehicle.engineForce = 0;
+    player.vehicle = null;
+    player.inVehicle = false;
+  }
+  playerGroup.visible = false;
+  document.getElementById('bust-screen').style.display = 'flex';
+  // Spawn prison bus from prison location
+  const busSpawn = PRISON_POS.clone().add(new THREE.Vector3(8,0,0));
+  prisonBusVehicle = new Car(busSpawn, 'prisonbus');
+  allCars.push(prisonBusVehicle);
+}
+
+// ── SPAWN HELPERS ─────────────────────────────────────────────────────────────
+function spawnPolice() {
+  const type = player.wanted >= 4 ? 'swat' : 'police';
+  // Spawn near police station OR near player (alternating for variety)
+  const fromStation = Math.random() < 0.5;
+  const origin = fromStation ? POLICE_STATION_POS : (player.inVehicle ? player.vehicle.mesh.position : playerGroup.position);
+  const angle = Math.random() * Math.PI * 2;
+  const dist  = fromStation ? 10 + Math.random()*15 : 55 + Math.random()*30;
+  const pos = new THREE.Vector3(
+    origin.x + Math.cos(angle) * dist,
+    0,
+    origin.z + Math.sin(angle) * dist
+  );
+  allCars.push(new Car(pos, type));
+}
+
+function checkEmergencySpawn() {
+  if (deadBodies.length > 0 && !activeAmbulance) {
+    const pos = new THREE.Vector3(deadBodies[0].body.x + 80, 0, deadBodies[0].body.z + 80);
+    activeAmbulance = new Car(pos, 'ambulance');
+    allCars.push(activeAmbulance);
+  }
+  if (deadBodies.length > 0 && !activeFiretruck) {
+    const pos = new THREE.Vector3(deadBodies[0].body.x - 80, 0, deadBodies[0].body.z - 80);
+    activeFiretruck = new Car(pos, 'firetruck');
+    allCars.push(activeFiretruck);
+  }
+}
+
+// ── INPUT ─────────────────────────────────────────────────────────────────────
+document.addEventListener('keydown', e => {
+  keyState[e.key.toLowerCase()] = true;
+  keyState[e.key] = true; // for Space
+
+  if (e.key.toLowerCase() === 'r') {
+    if (!player.isReloading) {
+      player.isReloading = true;
+      setTimeout(() => {
+        const w = player.weapons[player.currentWeaponIdx];
+        const needed = w.magazine - w.ammo;
+        const take = Math.min(needed, w.spare);
+        w.ammo += take; w.spare -= take;
+        player.isReloading = false;
+      }, 1200);
+    }
+  }
+
+  if (e.key.toLowerCase() === 'f') {
+    if (hotwire.active) {
+      // Cancel hotwire
+      hotwire.active = false; hotwire.target = null;
+      document.getElementById('hotwire-hud').style.display = 'none';
+      return;
+    }
+    if (player.inVehicle) {
+      // Exit vehicle
+      playerGroup.position.copy(player.vehicle.mesh.position).add(new THREE.Vector3(2.5,0,0));
+      playerGroup.visible = true;
+      const wasVehicle = player.vehicle;
+      player.vehicle = null;
+      player.inVehicle = false;
+      wasVehicle.engineForce = 0;
+    } else {
+      // Find nearest car
+      let nearest = null, minDist = 6;
+      allCars.forEach(c => {
+        const d = playerGroup.position.distanceTo(c.mesh.position);
+        if (d < minDist) { minDist = d; nearest = c; }
+      });
+      if (nearest) {
+        if (nearest.isMilitary) {
+          // ── BEGIN HOTWIRE SEQUENCE ─────────────────────────────────────────
+          hotwire.active = true;
+          hotwire.timer  = 0;
+          hotwire.duration = nearest.hotwireDuration;
+          hotwire.target   = nearest;
+          document.getElementById('hotwire-hud').style.display = 'block';
+          document.getElementById('hotwire-bar').style.width   = '0%';
+          // Immediately paint player as maximum threat
+          player.wanted = 5;
+          spawnPolice(); spawnPolice();
+        } else {
+          // Instant civilian/emergency vehicle entry
+          player.vehicle = nearest;
+          player.inVehicle = true;
+          playerGroup.visible = false;
+          const lbl = document.getElementById('vehicle-label');
+          lbl.textContent = nearest.label;
+          lbl.classList.add('show');
+          setTimeout(() => lbl.classList.remove('show'), 2000);
+        }
+      }
+    }
+  }
+
+  if (e.key.toLowerCase() === 'e') {
+    player.wanted = Math.min(5, player.wanted + 1);
+    spawnPolice();
+  }
+});
+
+document.addEventListener('keyup', e => {
+  keyState[e.key.toLowerCase()] = false;
+  keyState[e.key] = false;
+});
+
+document.addEventListener('mousemove', e => {
+  if (!isLocked) return;
+  cameraYaw   -= e.movementX * 0.0028;
+  cameraPitch  = Math.max(-0.7, Math.min(1.1, cameraPitch - e.movementY * 0.0028));
+});
+
+renderer.domElement.addEventListener('click', () => {
+  if (!isLocked) {
+    renderer.domElement.requestPointerLock();
+    return;
+  }
+  if (player.inVehicle || player.isReloading || !player) return;
+  const now = performance.now() / 1000;
+  const w = player.weapons[player.currentWeaponIdx];
+  if (now - lastFireTime < w.fireRate) return;
+  if (w.ammo <= 0) return;
+
+  lastFireTime = now;
+  w.ammo--;
+  player.heat = Math.min(player.maxHeat, player.heat + 6);
+  flashMesh.visible = true;
+  setTimeout(() => flashMesh.visible = false, 55);
+  weaponGroup.rotation.x = -0.25;
+  setTimeout(() => weaponGroup.rotation.x = 0, 100);
+  cameraPitch += 0.015;
+  cameraYaw   += (Math.random()-0.5)*0.008;
+
+  // Hitscan
+  const dir = new THREE.Vector3(0,0,1).applyQuaternion(playerGroup.quaternion);
+  const rc = new THREE.Raycaster(
+    playerGroup.position.clone().add(new THREE.Vector3(0,1.2,0)),
+    dir, 0.1, 80
+  );
+  const meshes = allPeds.map(p => p.mesh);
+  const hits = rc.intersectObjects(meshes, true);
+  if (hits.length) {
+    let obj = hits[0].object;
+    while (obj.parent && obj.parent !== scene) obj = obj.parent;
+    const ped = allPeds.find(p => p.mesh === obj);
+    if (ped && ped.health > 0) {
+      ped.health -= w.damage;
+      if (ped.health <= 0) {
+        ped.die();
+        if (player.wanted === 0) { player.wanted = 1; spawnPolice(); }
+      }
+    }
+  }
+});
+
+document.addEventListener('pointerlockchange', () => {
+  isLocked = document.pointerLockElement === renderer.domElement;
+  document.getElementById('click-prompt') && (document.getElementById('click-prompt').style.display = isLocked ? 'none' : 'flex');
+});
+
+// ── MAIN LOOP ─────────────────────────────────────────────────────────────────
+let lastTime = performance.now() / 1000;
+
+function animate() {
+  requestAnimationFrame(animate);
+  if (!player) return;
+
+  const now = performance.now() / 1000;
+  const dt = Math.min(now - lastTime, 0.05);
+  lastTime = now;
+
+  skyMat.uniforms.time.value += dt;
+  player.heat = Math.max(0, player.heat - 20 * dt);
+
+  // Death / Arrest screen
+  if (player.health <= 0 && prisonState === 'free') {
+    if (player.wanted > 0) {
+      triggerArrest();
+    } else {
+      document.getElementById('wanted').innerHTML = '<h2 style="color:red;margin:0">WASTED</h2>';
+      renderer.render(scene, camera);
+      return;
+    }
+  }
+
+  // ── PRISON STATE MACHINE ────────────────────────────────────────────────────
+  if (prisonState !== 'free') {
+    prisonTimer += dt;
+
+    if (prisonState === 'busted' && prisonTimer > 2.5) {
+      prisonState = 'waiting';
+      prisonTimer = 0;
+      document.getElementById('bust-screen').style.display = 'none';
+      document.getElementById('prison-hud').style.display = 'block';
+      document.getElementById('prison-hud').textContent = '🚌 Prison bus en route...';
+    }
+
+    if (prisonState === 'waiting') {
+      document.getElementById('prison-hud').textContent = '🚌 Prison bus en route...';
+    }
+
+    if (prisonState === 'transit') {
+      document.getElementById('prison-hud').textContent = '🚌 En route to prison...';
+      // Camera follows bus
+      if (prisonBusVehicle) {
+        const bDir = new THREE.Vector3(0,0,1).applyAxisAngle(new THREE.Vector3(0,1,0), prisonBusVehicle.mesh.rotation.y);
+        const bCam = prisonBusVehicle.mesh.position.clone().add(bDir.clone().multiplyScalar(-10)).add(new THREE.Vector3(0,5,0));
+        camera.position.lerp(bCam, 0.15);
+        camera.lookAt(prisonBusVehicle.mesh.position.clone().add(bDir.multiplyScalar(4)));
+      }
+    }
+
+    if (prisonState === 'prison') {
+      const remaining = Math.max(0, 30 - prisonTimer);
+      document.getElementById('prison-hud').textContent = `⛓ SENTENCED — Release in ${remaining.toFixed(0)}s`;
+      if (prisonTimer >= 30) {
+        // Release player
+        prisonState = 'free';
+        document.getElementById('prison-hud').style.display = 'none';
+        if (prisonBusVehicle) {
+          scene.remove(prisonBusVehicle.mesh);
+          allCars = allCars.filter(c => c !== prisonBusVehicle);
+          prisonBusVehicle = null;
+        }
+        player.health = 100;
+        player.wanted = 0;
+        player.wantedTimer = 0;
+        playerGroup.visible = true;
+        // Respawn at random intersection far from prison
+        const cityIntersections = intersections.filter(p => p.distanceTo(PRISON_POS) > 60);
+        const ri = Math.floor(Math.random() * cityIntersections.length);
+        const spawnPt = (cityIntersections[ri] || intersections[0]).clone();
+        spawnPt.add(new THREE.Vector3(5,0,5));
+        playerGroup.position.copy(spawnPt);
+        // Clear police/swat vehicles
+        allCars.filter(c => c.type === 'police' || c.type === 'swat').forEach(c => scene.remove(c.mesh));
+        allCars = allCars.filter(c => c.type !== 'police' && c.type !== 'swat');
+        allPeds.filter(p => p.type === 'police' || p.type === 'swat').forEach(p => scene.remove(p.mesh));
+        allPeds = allPeds.filter(p => p.type !== 'police' && p.type !== 'swat');
+      }
+    }
+
+    if (prisonState !== 'free') {
+      allCars.forEach(c => c.update(dt));
+      renderer.render(scene, camera);
+      return;
+    }
+  }
+
+  checkEmergencySpawn();
+  allCars.forEach(c => c.update(dt));
+  allPeds.forEach(p => p.update(dt));
+
+  // ── HOTWIRE TIMER ─────────────────────────────────────────────────────────
+  if (hotwire.active) {
+    hotwire.timer += dt;
+    const pct = Math.min(hotwire.timer / hotwire.duration, 1);
+    document.getElementById('hotwire-bar').style.width = (pct*100)+'%';
+    // Cancel if player walks away from vehicle
+    if (hotwire.target && playerGroup.position.distanceTo(hotwire.target.mesh.position) > 9) {
+      hotwire.active = false; hotwire.target = null;
+      document.getElementById('hotwire-hud').style.display = 'none';
+    } else if (hotwire.timer >= hotwire.duration) {
+      // SUCCESS — enter vehicle
+      const tgt = hotwire.target;
+      hotwire.active = false; hotwire.target = null;
+      document.getElementById('hotwire-hud').style.display = 'none';
+      player.vehicle = tgt; player.inVehicle = true; playerGroup.visible = false;
+      const lbl=document.getElementById('vehicle-label');
+      lbl.textContent = tgt.label; lbl.classList.add('show');
+      setTimeout(()=>lbl.classList.remove('show'),2500);
+    }
+  }
+
+  // ── BASE ALERT + GUARD SNIPERS ────────────────────────────────────────────
+  const playerPos3 = player.inVehicle ? player.vehicle.mesh.position : playerGroup.position;
+  const nowInBase  = playerPos3.x > BASE.minX && playerPos3.x < BASE.maxX &&
+                     playerPos3.z > BASE.minZ && playerPos3.z < BASE.maxZ;
+  if (nowInBase !== playerInBase) {
+    playerInBase = nowInBase;
+    document.getElementById('base-alert').style.display = playerInBase ? 'block' : 'none';
+  }
+  if (playerInBase) {
+    // Keep wanted level elevated while in base
+    if (player.wanted < 4) player.wanted = 4;
+    // Guard snipers shoot on a timer
+    guardShootTimer += dt;
+    if (guardShootTimer > 1.4) {
+      guardShootTimer = 0;
+      let bestDist = Infinity;
+      guardPosts.forEach(gp => {
+        const d = playerPos3.distanceTo(gp.pos);
+        if (d < gp.range && d < bestDist) bestDist = d;
+      });
+      if (bestDist < Infinity && Math.random() > 0.3) {
+        // Sniper damage — more accurate at shorter range
+        const dmg = Math.max(5, 24 - bestDist * 0.22);
+        player.health = Math.max(0, player.health - dmg);
+      }
+    }
+    // Spawn military police response
+    if (Math.random() < dt * 0.015) spawnPolice();
+  } else {
+    guardShootTimer = 0;
+  }
+
+  // Wanted decay (slower inside base)
+  if (player.wanted > 0) {
+    player.wantedTimer += dt;
+    const decayTime = playerInBase ? 40 : 18;
+    if (player.wantedTimer >= decayTime) { player.wanted--; player.wantedTimer = 0; }
+  } else {
+    player.wantedTimer = 0;
+  }
+
+  // ── CAMERA ──────────────────────────────────────────────────────────────────
+  if (!player.inVehicle) {
+    const moveDelta = player.speed * dt;
+    const fwd   = new THREE.Vector3(Math.sin(cameraYaw), 0, Math.cos(cameraYaw));
+    const right = new THREE.Vector3(Math.cos(cameraYaw), 0,-Math.sin(cameraYaw));
+    let newPos = playerGroup.position.clone();
+    if (keyState['w']) newPos.addScaledVector(fwd, moveDelta);
+    if (keyState['s']) newPos.addScaledVector(fwd,-moveDelta);
+    if (keyState['a']) newPos.addScaledVector(right,-moveDelta);
+    if (keyState['d']) newPos.addScaledVector(right, moveDelta);
+    if (!isInsideBuilding(newPos)) playerGroup.position.copy(newPos);
+    playerGroup.rotation.y = cameraYaw;
+
+    // ── PLAYER WALK ANIMATION ────────────────────────────────────────────────
+    const playerWalking = keyState['w'] || keyState['s'] || keyState['a'] || keyState['d'];
+    if (playerGroup.leftLeg) {
+      if (playerWalking) playerGroup._walkCycle = (playerGroup._walkCycle || 0) + dt * 5.2;
+      const sw = playerWalking ? Math.sin(playerGroup._walkCycle || 0) * 0.44 : 0;
+      playerGroup.leftLeg.rotation.x  += (sw  - playerGroup.leftLeg.rotation.x)  * 14 * dt;
+      playerGroup.rightLeg.rotation.x += (-sw - playerGroup.rightLeg.rotation.x) * 14 * dt;
+      playerGroup.leftArm.rotation.x  += (-sw * 0.5 - playerGroup.leftArm.rotation.x)  * 12 * dt;
+      playerGroup.rightArm.rotation.x += (sw * 0.5  - playerGroup.rightArm.rotation.x) * 12 * dt;
+    }
+
+    const offset = new THREE.Vector3(0, 2.6,-4.2).applyAxisAngle(new THREE.Vector3(0,1,0), cameraYaw);
+    offset.y += cameraPitch * 2;
+    camera.position.lerp(playerGroup.position.clone().add(offset), 0.28);
+    camera.lookAt(playerGroup.position.x, playerGroup.position.y+1.2, playerGroup.position.z);
+  } else {
+    const car = player.vehicle;
+    const dir = new THREE.Vector3(0,0,1).applyAxisAngle(new THREE.Vector3(0,1,0), car.mesh.rotation.y);
+    const camTarget = car.mesh.position.clone().add(dir.clone().multiplyScalar(-7)).add(new THREE.Vector3(0,3.5,0));
+    camera.position.lerp(camTarget, 0.25);
+    camera.lookAt(car.mesh.position.clone().add(dir.clone().multiplyScalar(5)));
+  }
+
+  // ── HUD ─────────────────────────────────────────────────────────────────────
+  const w = player.weapons[player.currentWeaponIdx];
+  document.getElementById('health-fill').style.transform = `scaleX(${player.health/player.maxHealth})`;
+  document.getElementById('heat-fill').style.transform   = `scaleX(${player.heat/player.maxHeat})`;
+  document.getElementById('ammo').textContent = `${w.ammo} / ${w.spare}`;
+  document.getElementById('speed').textContent = player.inVehicle
+    ? `${Math.abs(player.vehicle.speed * 3.6).toFixed(0)} km/h`
+    : '';
+  for (let i=0; i<5; i++) {
+    document.getElementById('star'+i).classList.toggle('active', i < player.wanted);
+  }
+  // ── CROSSHAIR ────────────────────────────────────────────────────────────────
+  const xc = document.getElementById('xhair-canvas');
+  const xx = xc.getContext('2d');
+  const cx2 = 30, cy2 = 30;
+  const gap = 6 + player.heat * 0.18;   // expands with heat/recoil
+  const lineLen = 10;
+  const lineW = 1.8;
+  xx.clearRect(0, 0, 60, 60);
+  xx.save();
+  xx.strokeStyle = 'rgba(255,255,255,0.92)';
+  xx.lineWidth = lineW;
+  xx.shadowColor = 'rgba(0,0,0,0.9)';
+  xx.shadowBlur = 3;
+  // Top line
+  xx.beginPath(); xx.moveTo(cx2, cy2-gap); xx.lineTo(cx2, cy2-gap-lineLen); xx.stroke();
+  // Bottom line
+  xx.beginPath(); xx.moveTo(cx2, cy2+gap); xx.lineTo(cx2, cy2+gap+lineLen); xx.stroke();
+  // Left line
+  xx.beginPath(); xx.moveTo(cx2-gap, cy2); xx.lineTo(cx2-gap-lineLen, cy2); xx.stroke();
+  // Right line
+  xx.beginPath(); xx.moveTo(cx2+gap, cy2); xx.lineTo(cx2+gap+lineLen, cy2); xx.stroke();
+  // Center dot
+  xx.fillStyle = 'rgba(255,255,255,0.95)';
+  xx.beginPath(); xx.arc(cx2, cy2, 1.5, 0, Math.PI*2); xx.fill();
+  xx.restore();
+
+  // ── MINIMAP ──────────────────────────────────────────────────────────────────
+  const mc = document.getElementById('minimap-canvas').getContext('2d');
+  mc.clearRect(0,0,180,180);
+  mc.fillStyle='#1a1a1a'; mc.fillRect(0,0,180,180);
+  const scale2d = 2.2;
+  const cx = player.inVehicle ? player.vehicle.mesh.position.x : playerGroup.position.x;
+  const cz = player.inVehicle ? player.vehicle.mesh.position.z : playerGroup.position.z;
+  // Base rectangle on minimap
+  const bx1=(BASE.minX-cx)*scale2d, bz1=(BASE.minZ-cz)*scale2d;
+  const bw2=(BASE.maxX-BASE.minX)*scale2d, bh2=(BASE.maxZ-BASE.minZ)*scale2d;
+  mc.strokeStyle='rgba(100,200,100,0.5)'; mc.lineWidth=1.5;
+  mc.strokeRect(90+bx1,90+bz1,bw2,bh2);
+  mc.fillStyle='rgba(60,120,60,0.12)'; mc.fillRect(90+bx1,90+bz1,bw2,bh2);
+
+  allCars.forEach(c => {
+    const dx=(c.mesh.position.x-cx)*scale2d, dz=(c.mesh.position.z-cz)*scale2d;
+    if (Math.abs(dx)<90 && Math.abs(dz)<90) {
+      const isMil = c.isMilitary;
+      mc.fillStyle = c.type==='police'?'#2979ff'
+        : c.type==='ambulance'?'#ff4444'
+        : c.type==='firetruck'?'#ff8800'
+        : isMil ? '#66ff44'
+        : '#dddddd';
+      const sz = isMil ? 7 : 5;
+      if (isMil) {
+        // Diamond shape for military
+        mc.beginPath();
+        mc.moveTo(90+dx, 90+dz-sz);
+        mc.lineTo(90+dx+sz, 90+dz);
+        mc.lineTo(90+dx, 90+dz+sz);
+        mc.lineTo(90+dx-sz, 90+dz);
+        mc.closePath(); mc.fill();
+      } else {
+        mc.fillRect(90+dx-3, 90+dz-3, 6, 6);
+      }
+    }
+  });
+  // Player dot
+  mc.fillStyle='#00ff88';
+  mc.beginPath(); mc.arc(90,90,5,0,Math.PI*2); mc.fill();
+  // Base label on minimap when far
+  if (Math.abs((BASE.minX+BASE.maxX)/2-cx)*scale2d < 90) {
+    mc.fillStyle='rgba(100,220,100,0.7)'; mc.font='8px monospace';
+    mc.fillText('BASE',90+bx1+2, 90+bz1+10);
+  }
+  // Police station marker
+  const psx=(POLICE_STATION_POS.x-cx)*scale2d, psz=(POLICE_STATION_POS.z-cz)*scale2d;
+  if(Math.abs(psx)<88 && Math.abs(psz)<88){
+    mc.fillStyle='#2979ff'; mc.fillRect(90+psx-4,90+psz-4,8,8);
+    mc.fillStyle='rgba(100,150,255,0.8)'; mc.font='7px monospace';
+    mc.fillText('PD',90+psx-6,90+psz-6);
+  }
+  // Prison marker
+  const prx=(PRISON_POS.x-cx)*scale2d, prz=(PRISON_POS.z-cz)*scale2d;
+  if(Math.abs(prx)<88 && Math.abs(prz)<88){
+    mc.fillStyle='#888888'; mc.fillRect(90+prx-4,90+prz-4,8,8);
+    mc.fillStyle='rgba(200,200,200,0.8)'; mc.font='7px monospace';
+    mc.fillText('PRISON',90+prx-10,90+prz-6);
+  }
+  // Prison bus marker during arrest
+  if(prisonBusVehicle && prisonState !== 'free'){
+    const pbx=(prisonBusVehicle.mesh.position.x-cx)*scale2d, pbz=(prisonBusVehicle.mesh.position.z-cz)*scale2d;
+    if(Math.abs(pbx)<88 && Math.abs(pbz)<88){
+      mc.fillStyle='#ffaa00';
+      mc.beginPath(); mc.arc(90+pbx,90+pbz,5,0,Math.PI*2); mc.fill();
+    }
+  }
+
+  renderer.render(scene, camera);
+}
+</script>
+<script src="https://replit-cdn.com/replit-pill/replit-pill.global.js" data-repl-id="d62f2e1c-d851-440a-8607-f92348bb69ff"></script></body>
+</html>

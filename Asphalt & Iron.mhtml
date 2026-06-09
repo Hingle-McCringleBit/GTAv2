@@ -1,0 +1,226 @@
+From: <Saved by Blink>
+Snapshot-Content-Location: https://d62f2e1c-d851-440a-8607-f92348bb69ff-00-3409izg0xhj9x.spock.replit.dev/
+Subject: Asphalt & Iron
+Date: Mon, 8 Jun 2026 21:45:23 -0600
+MIME-Version: 1.0
+Content-Type: multipart/related;
+	type="text/html";
+	boundary="----MultipartBoundary--LRcgqoO5UspU5ZL5ZcgsycZUYqUKb9brhdpLx5dXGN----"
+
+
+------MultipartBoundary--LRcgqoO5UspU5ZL5ZcgsycZUYqUKb9brhdpLx5dXGN----
+Content-Type: text/html
+Content-ID: <frame-E815BD9B251F9622C64E562B587C886F@mhtml.blink>
+Content-Transfer-Encoding: quoted-printable
+Content-Location: https://d62f2e1c-d851-440a-8607-f92348bb69ff-00-3409izg0xhj9x.spock.replit.dev/
+
+<!DOCTYPE html><html lang=3D"en"><head><meta http-equiv=3D"Content-Type" co=
+ntent=3D"text/html; charset=3DUTF-8"><link rel=3D"stylesheet" type=3D"text/=
+css" href=3D"cid:css-d83ef244-24a9-4bd4-8619-893b6f928c64@mhtml.blink" />
+ =20
+  <meta name=3D"viewport" content=3D"width=3Ddevice-width, initial-scale=3D=
+1.0, user-scalable=3Dno">
+  <title>Asphalt &amp; Iron</title>
+ =20
+</head>
+<body>
+
+<div id=3D"loading" style=3D"display: none;">
+  <div class=3D"spinner"></div>
+  <h2>Asphalt &amp; Iron</h2>
+  <div id=3D"load-sub">Loading vehicle models=E2=80=A6</div>
+  <div id=3D"progress-bar-wrap"><div id=3D"progress-bar" style=3D"width: 10=
+0%;"></div></div>
+  <div id=3D"load-status">Loaded: KV-2 Tank</div>
+</div>
+
+<div id=3D"ui" style=3D"display: block;">
+  <div id=3D"crosshair"><canvas id=3D"xhair-canvas" width=3D"60" height=3D"=
+60"></canvas></div>
+  <div id=3D"minimap"><canvas id=3D"minimap-canvas" width=3D"180" height=3D=
+"180"></canvas></div>
+  <div id=3D"weapon-label">Glock 17</div>
+  <div id=3D"ammo">17 / 150</div>
+  <div id=3D"bars">
+    <div class=3D"bar-wrap"><div id=3D"health-fill" style=3D"transform: sca=
+leX(1);"></div></div>
+    <div class=3D"bar-wrap"><div id=3D"heat-fill" style=3D"transform: scale=
+X(0);"></div></div>
+  </div>
+  <div id=3D"wanted">
+    <div class=3D"star" id=3D"star0"></div>
+    <div class=3D"star" id=3D"star1"></div>
+    <div class=3D"star" id=3D"star2"></div>
+    <div class=3D"star" id=3D"star3"></div>
+    <div class=3D"star" id=3D"star4"></div>
+  </div>
+  <div id=3D"speed"></div>
+  <div id=3D"vehicle-label"></div>
+  <div id=3D"hotwire-hud">
+    <div id=3D"hotwire-title">=E2=9A=A1 HOTWIRING...</div>
+    <div id=3D"hotwire-bar-wrap"><div id=3D"hotwire-bar"></div></div>
+    <div id=3D"hotwire-warn">=E2=9A=A0 STAY STILL =E2=80=94 YOU'RE EXPOSED =
+=E2=9A=A0</div>
+  </div>
+  <div id=3D"base-alert">=F0=9F=94=B4 MILITARY BASE =E2=80=94 LETHAL FORCE =
+AUTHORIZED</div>
+  <div id=3D"bust-screen" style=3D"display:none;position:fixed;inset:0;back=
+ground:rgba(0,0,0,0.82);z-index:50;flex-direction:column;align-items:center=
+;justify-content:center;">
+    <div style=3D"font-family:monospace;font-size:72px;font-weight:900;colo=
+r:#ff2200;text-shadow:0 0 40px #ff0000;letter-spacing:6px;">BUSTED!</div>
+    <div style=3D"color:#fff;font-family:monospace;font-size:20px;margin-to=
+p:16px;opacity:0.85;">Prison bus en route...</div>
+  </div>
+  <div id=3D"prison-hud" style=3D"display:none;position:fixed;top:50%;left:=
+50%;transform:translate(-50%,-50%);background:rgba(0,0,0,0.75);border:2px s=
+olid #884400;border-radius:8px;padding:18px 36px;font-family:monospace;colo=
+r:#ffaa44;font-size:18px;text-align:center;z-index:40;"></div>
+  <div id=3D"controls-hint">
+    WASD =E2=80=93 Move / Drive<br>
+    Mouse =E2=80=93 Look<br>
+    Click =E2=80=93 Shoot<br>
+    F =E2=80=93 Enter / Exit vehicle<br>
+    F (military) =E2=80=93 Hotwire (3=E2=80=934 sec)<br>
+    R =E2=80=93 Reload &nbsp; E =E2=80=93 Crime<br>
+    <span style=3D"color:#66ff44">=E2=97=86 Military base: East of city</sp=
+an>
+  </div>
+</div>
+
+
+
+
+
+
+<canvas width=3D"1920" height=3D"868" style=3D"display: block; width: 1536p=
+x; height: 695px;"></canvas></body></html>
+------MultipartBoundary--LRcgqoO5UspU5ZL5ZcgsycZUYqUKb9brhdpLx5dXGN----
+Content-Type: text/css
+Content-Transfer-Encoding: quoted-printable
+Content-Location: cid:css-d83ef244-24a9-4bd4-8619-893b6f928c64@mhtml.blink
+
+@charset "utf-8";
+
+* { box-sizing: border-box; }
+
+body { margin: 0px; overflow: hidden; font-family: "Segoe UI", sans-serif; =
+background: rgb(0, 0, 0); }
+
+#ui { position: absolute; top: 0px; left: 0px; width: 100%; height: 100%; p=
+ointer-events: none; color: white; text-shadow: black 1px 1px 3px; }
+
+#crosshair { position: absolute; top: 50%; left: 50%; transform: translate(=
+-50%, -50%); width: 60px; height: 60px; pointer-events: none; }
+
+#crosshair canvas { width: 60px; height: 60px; }
+
+#minimap { position: absolute; bottom: 20px; left: 20px; width: 180px; heig=
+ht: 180px; border: 2px solid rgba(255, 255, 255, 0.6); background: rgba(0, =
+0, 0, 0.85); border-radius: 10px; overflow: hidden; }
+
+#weapon-label { position: absolute; top: 28px; left: 50%; transform: transl=
+ateX(-50%); font-size: 22px; font-weight: bold; }
+
+#ammo { position: absolute; bottom: 28px; right: 40px; font-size: 26px; fon=
+t-weight: bold; }
+
+#bars { position: absolute; left: 28px; top: 28px; display: flex; flex-dire=
+ction: column; gap: 6px; }
+
+.bar-wrap { width: 220px; height: 20px; background: rgba(0, 0, 0, 0.7); bor=
+der-radius: 4px; overflow: hidden; border: 1px solid rgb(85, 85, 85); }
+
+#heat-fill { height: 100%; width: 100%; background: linear-gradient(90deg, =
+rgb(255, 102, 0), rgb(255, 34, 0)); transform-origin: left center; transfor=
+m: scaleX(0); }
+
+#health-fill { height: 100%; width: 100%; background: linear-gradient(90deg=
+, rgb(51, 204, 51), rgb(34, 136, 34)); transform-origin: left center; trans=
+ition: transform 0.15s; }
+
+#wanted { position: absolute; top: 28px; right: 40px; display: flex; gap: 1=
+0px; }
+
+.star { width: 26px; height: 26px; background: rgb(34, 34, 34); border-radi=
+us: 50%; border: 2px solid rgb(85, 85, 85); transition: 0.2s; }
+
+.star.active { background: rgb(255, 215, 0); border-color: rgb(255, 255, 25=
+5); box-shadow: rgb(255, 215, 0) 0px 0px 10px; }
+
+#speed { position: absolute; bottom: 28px; left: 50%; transform: translateX=
+(-50%); font-size: 30px; font-weight: bold; color: rgb(0, 255, 204); }
+
+#controls-hint { position: absolute; bottom: 18px; right: 18px; font-size: =
+13px; background: rgba(0, 0, 0, 0.6); padding: 10px 14px; border-radius: 8p=
+x; line-height: 1.6; text-align: right; }
+
+#loading { position: absolute; top: 0px; left: 0px; width: 100%; height: 10=
+0%; background: rgb(17, 17, 17); color: rgb(255, 255, 255); display: flex; =
+flex-direction: column; justify-content: center; align-items: center; z-ind=
+ex: 100; }
+
+#loading h2 { margin: 0px 0px 8px; font-size: 28px; color: rgb(0, 255, 204)=
+; }
+
+#load-sub { font-size: 15px; color: rgb(136, 136, 136); margin-bottom: 24px=
+; }
+
+#progress-bar-wrap { width: 320px; height: 12px; background: rgb(51, 51, 51=
+); border-radius: 6px; overflow: hidden; }
+
+#progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg,=
+ rgb(0, 255, 204), rgb(0, 170, 255)); border-radius: 6px; transition: width=
+ 0.2s; }
+
+#load-status { margin-top: 12px; font-size: 13px; color: rgb(170, 170, 170)=
+; }
+
+.spinner { border-width: 5px; border-style: solid; border-color: rgb(0, 255=
+, 204) rgb(51, 51, 51) rgb(51, 51, 51); border-image: initial; border-radiu=
+s: 50%; width: 44px; height: 44px; animation: 0.9s linear 0s infinite norma=
+l none running spin; margin-bottom: 20px; }
+
+@keyframes spin {=20
+  100% { transform: rotate(360deg); }
+}
+
+#click-prompt { position: absolute; top: 50%; left: 50%; transform: transla=
+te(-50%, -50%); background: rgba(0, 0, 0, 0.75); color: rgb(255, 255, 255);=
+ padding: 16px 28px; border-radius: 10px; font-size: 18px; pointer-events: =
+none; }
+
+#vehicle-label { position: absolute; top: 80px; left: 50%; transform: trans=
+lateX(-50%); font-size: 16px; color: rgb(0, 255, 204); opacity: 0; transiti=
+on: opacity 0.4s; }
+
+#vehicle-label.show { opacity: 1; }
+
+#hotwire-hud { position: absolute; bottom: 130px; left: 50%; transform: tra=
+nslateX(-50%); background: rgba(0, 0, 0, 0.88); border: 2px solid rgb(255, =
+136, 0); border-radius: 10px; padding: 14px 28px; text-align: center; displ=
+ay: none; pointer-events: none; min-width: 300px; }
+
+#hotwire-title { color: rgb(255, 136, 0); font-size: 18px; font-weight: bol=
+d; letter-spacing: 2px; margin-bottom: 10px; }
+
+#hotwire-bar-wrap { width: 260px; height: 10px; background: rgb(42, 24, 0);=
+ border-radius: 5px; overflow: hidden; margin-bottom: 8px; }
+
+#hotwire-bar { height: 100%; width: 0%; background: linear-gradient(90deg, =
+rgb(255, 68, 0), rgb(255, 204, 0)); border-radius: 5px; }
+
+#hotwire-warn { color: rgb(255, 68, 68); font-size: 12px; letter-spacing: 1=
+px; animation: 0.6s ease 0s infinite normal none running blink; }
+
+@keyframes blink {=20
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.2; }
+}
+
+#base-alert { position: absolute; top: 70px; left: 50%; transform: translat=
+eX(-50%); background: rgba(80, 0, 0, 0.8); border: 2px solid rgb(255, 34, 0=
+); border-radius: 8px; padding: 8px 20px; color: rgb(255, 68, 68); font-siz=
+e: 14px; font-weight: bold; letter-spacing: 2px; display: none; pointer-eve=
+nts: none; animation: 0.8s ease 0s infinite normal none running blink; }
+------MultipartBoundary--LRcgqoO5UspU5ZL5ZcgsycZUYqUKb9brhdpLx5dXGN------
